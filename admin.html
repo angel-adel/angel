@@ -588,8 +588,13 @@
             }).join('');
         }
 
-                window.toggleGuestbook = async function(id, makePublished) {
-            const { error } = await db.from('guestbook').update({ published: makePublished }).eq('id', id);
+             window.toggleGuestbook = async function(id, makePublished) {
+            // Обновляем оба поля, чтобы сайт и старые фильтры работали
+            const { error } = await db.from('guestbook').update({ 
+                published: makePublished,
+                is_approved: makePublished 
+            }).eq('id', id);
+            
             if (error) {
                 alert('Ошибка: ' + error.message);
             } else {
