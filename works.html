@@ -267,6 +267,7 @@
             document.getElementById('modalText').innerHTML = escapeHtml(work.content).replace(/\n/g, '<br>');
             document.getElementById('modal').classList.add('active');
             document.body.style.overflow = 'hidden';
+            db.from('page_views').insert({ work_id: work.id, view_type: 'read' }).then();
         }
 
         function closeModal() {
