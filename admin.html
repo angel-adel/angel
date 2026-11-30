@@ -138,8 +138,93 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     
-    <script>
-        // Логика переключения вкладок
+       <script>
+        // 1. Проверка авторизации
+        db.auth.getSession().then(({ data: { session } }) => {
+            if (!session) {
+                // Если не вошел — показываем окно входа
+                showLogin();
+            } else {
+                // Если вошел — загружаем данные
+                initAdmin();
+            }
+        });
+
+        // Слушаем изменения авторизации
+        db.auth.onAuthStateChange((event, session) => {
+            if (event === 'SIGNED_IN') initAdmin();
+            if (event === 'SIGNED_OUT') showLogin();
+        });
+
+        function showLogin() {
+            document.body.innerHTML = `
+                <div style="max-width: 400px; margin: 10vh auto; padding: 2rem; background: var(--panel); border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center;">
+                    <h2 style="color: var(--accent);">🔐 Вход в админку</h2>
+                    <input type="email" id="loginEmail" placeholder="Email" style="margin-bottom: 1rem; text-align: center;">
+                    <input type="password" id="loginPass" placeholder="Пароль" style="margin-bottom: 1rem; text-align: center;">
+                    <button class="btn-primary" onclick="login()">Войти</button>
+                    <div id="loginMsg" style="color: #dc3545; margin-top: 1rem; font-size: 0.9rem;"></div>
+                </div>
+            `;
+        }
+
+        async function login() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPass').value;
+            const msg = document.getElementById('loginMsg');
+            
+            msg.textContent = 'Вход...';
+            const { error } = await db.auth.signInWithPassword({ email, password });
+            
+            if (error) {
+                msg.textContent = '❌ ' + error.message;
+            } else {
+                window.location.reload(); // Перезагружаем страницу, чтобы отрисовать интерфейс
+            }
+        }
+
+        // 2. Инициализация админки
+        async function initAdmin() {
+            // Восстанавливаем интерфейс (если был заменен на форму входа)
+            if (document.getElementById('loginMsg')) {
+                window.location.reload(); 
+                return;
+            }
+
+            // Загружаем настройки
+            const { data, error } = await db.from('site_settings').select('*').eq('key', 'maintenance').single();
+            if (data && data.value) {
+                document.getElementById('maintenanceToggle').checked = data.value.enabled || false;
+                document.getElementById('maintenanceMsg').value = data.value.message || '';
+            }
+        }
+
+        // 3. Сохранение настроек
+        document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('saveSettingsBtn');
+            const isEnabled = document.getElementById('maintenanceToggle').checked;
+            const msgText = document.getElementById('maintenanceMsg').value.trim();
+            
+            btn.textContent = 'Сохранение...';
+            btn.disabled = true;
+
+            const { error } = await db.from('site_settings').upsert({
+                key: 'maintenance',
+                value: { enabled: isEnabled, message: msgText },
+                updated_at: new Date().toISOString()
+            });
+
+            btn.textContent = '💾 Сохранить настройки';
+            btn.disabled = false;
+
+            if (error) {
+                alert('❌ Ошибка: ' + error.message);
+            } else {
+                alert('✅ Настройки сохранены!');
+            }
+        });
+
+        // Логика переключения вкладок и темы (оставляем как было)
         document.querySelectorAll('.nav-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -149,14 +234,9 @@
             });
         });
 
-        // Логика смены темы
         const themeToggle = document.getElementById('themeToggle');
         const html = document.documentElement;
-        
-        if (localStorage.getItem('theme') === 'dark') {
-            html.setAttribute('data-theme', 'dark');
-        }
-
+        if (localStorage.getItem('theme') === 'dark') html.setAttribute('data-theme', 'dark');
         themeToggle.addEventListener('click', () => {
             if (html.getAttribute('data-theme') === 'dark') {
                 html.removeAttribute('data-theme');
