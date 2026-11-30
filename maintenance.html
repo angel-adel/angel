@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Технические работы — Ádel</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .maintenance-wrap {
+            min-height: 80vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+        }
+        .maintenance-card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 2.5rem 2rem;
+            max-width: 440px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 8px 30px rgba(124, 58, 140, 0.12);
+            border: 1px solid #f0e6f5;
+        }
+        .maintenance-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.8rem;
+            display: inline-block;
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        .maintenance-title {
+            font-size: 1.8rem;
+            color: var(--accent);
+            margin: 0 0 1.2rem 0;
+            line-height: 1.2;
+        }
+        .maintenance-subtitle {
+            font-size: 1.05rem;
+            color: var(--text-dark);
+            line-height: 1.6;
+            margin-bottom: 1.2rem;
+        }
+        .maintenance-list {
+            text-align: left;
+            background: #faf7fc;
+            border-radius: 14px;
+            padding: 1.2rem 1.4rem;
+            margin-bottom: 1.2rem;
+            list-style: none;
+        }
+        .maintenance-list li {
+            position: relative;
+            padding-left: 1.6rem;
+            margin-bottom: 0.7rem;
+            font-size: 0.95rem;
+            color: var(--text-dark);
+            line-height: 1.5;
+        }
+        .maintenance-list li:last-child { margin-bottom: 0; }
+        .maintenance-list li::before {
+            content: "🔹";
+            position: absolute;
+            left: 0;
+            top: 0;
+            font-size: 0.8rem;
+        }
+        .maintenance-note {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 1.8rem;
+        }
+        .maintenance-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+        .maintenance-btn {
+            display: block;
+            text-decoration: none;
+            padding: 0.9rem 1.5rem;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: 0.2s;
+            text-align: center;
+        }
+        .maintenance-btn.primary {
+            background: linear-gradient(135deg, #7c3a8c, #9b59b6);
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(124, 58, 140, 0.3);
+        }
+        .maintenance-btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(124, 58, 140, 0.4);
+        }
+        .maintenance-btn.secondary {
+            background: linear-gradient(135deg, #9b59b6, #a855f7);
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(168, 85, 247, 0.25);
+        }
+        .maintenance-btn.secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(168, 85, 247, 0.35);
+        }
+
+        /* Тёмная тема */
+        [data-theme="dark"] .maintenance-card {
+            background: #1c112b;
+            border-color: #2d1b4e;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+        }
+        [data-theme="dark"] .maintenance-title { color: #a855f7; }
+        [data-theme="dark"] .maintenance-subtitle { color: #f3e8ff; }
+        [data-theme="dark"] .maintenance-list { background: #130a1e; }
+        [data-theme="dark"] .maintenance-list li { color: #f3e8ff; }
+        [data-theme="dark"] .maintenance-note { color: #b8a3d0; }
+    </style>
+</head>
+<body>
+    <header>
+        <nav class="navbar">
+            <div class="logo"><a href="index.html">Ádel</a></div>
+            <ul class="nav-links" id="navLinks"></ul>
+            <div class="burger"><div class="line1"></div><div class="line2"></div><div class="line3"></div></div>
+        </nav>
+    </header>
+
+    <main>
+        <div class="maintenance-wrap">
+            <div class="maintenance-card">
+                <div class="maintenance-icon">🛠️</div>
+                <h1 class="maintenance-title">Технические работы</h1>
+
+                <p class="maintenance-subtitle">
+                    Раздел «Произведения» временно недоступен.
+                    Мы обновляем структуру и добавляем новые стихи.
+                </p>
+
+                <ul class="maintenance-list">
+                    <li>Обновление системы сборников и глав</li>
+                    <li>Правка отображения стихов в разделах</li>
+                    <li>Настройка автоматических ссылок на произведения</li>
+                </ul>
+
+                <p class="maintenance-note">
+                    Остальные разделы сайта работают без изменений:
+                    форма заказа и обратная связь доступны как обычно.
+                </p>
+
+                <div class="maintenance-buttons">
+                    <a href="contacts.html" class="maintenance-btn primary">📝 Заказать произведение</a>
+                    <a href="contacts.html" class="maintenance-btn secondary">💌 Обратная связь</a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>2026. Адель. Angel de la poesía. ✨</p>
+        <a href="index.html">Главная</a> | <a href="about.html">Об авторе</a> | <a href="contacts.html">Контакты</a>
+    </footer>
+
+    <script src="menu.js"></script>
+</body>
+</html>
