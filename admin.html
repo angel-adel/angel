@@ -3,467 +3,169 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Админка — Ádel</title>
+    <meta name="robots" content="noindex, nofollow">
+    <title>Админ-панель — Ádel</title>
     <style>
-        body { font-family: system-ui, sans-serif; background: #f5f2f0; margin: 0; padding: 1rem; color: #333; }
-        .card { background: white; border-radius: 16px; padding: 1.5rem; margin-bottom: 1.5rem; max-width: 900px; margin-left: auto; margin-right: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
-        .hidden { display: none !important; }
-        label { font-weight: 600; display: block; margin-top: 1rem; font-size: 0.9rem; }
-        input, textarea, select { width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid #ccc; font-family: inherit; box-sizing: border-box; }
-        textarea { resize: vertical; min-height: 150px; }
-        button { background: #7c3a8c; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; margin-top: 1rem; font-weight: 600; transition: 0.2s; }
-        button:hover { background: #5a2a67; }
-        .btn-outline { background: transparent; color: #7c3a8c; border: 2px solid #7c3a8c; }
-        .btn-outline:hover { background: #7c3a8c; color: white; }
-        .btn-danger { background: #dc3545; margin: 0; padding: 5px 10px; font-size: 0.8rem; }
-        .btn-edit { background: #0d6efd; margin: 0; padding: 5px 10px; font-size: 0.8rem; }
-        .btn-success { background: #198754; margin: 0; padding: 5px 10px; font-size: 0.8rem; }
-        .tabs { display: flex; gap: 10px; margin-bottom: 1.5rem; border-bottom: 2px solid #eee; padding-bottom: 10px; flex-wrap: wrap; }
-        .tab { cursor: pointer; padding: 5px 15px; border-radius: 20px; font-weight: 600; color: #666; }
-        .tab.active { background: #7c3a8c; color: white; }
-        .msg { padding: 10px; border-radius: 8px; margin-top: 1rem; display: none; }
-        .msg.error { background: #ffe0e0; color: #a00; display: block; }
-        .msg.ok { background: #e0f5e0; color: #070; display: block; }
-        .preview-img { max-width: 100%; max-height: 200px; border-radius: 8px; margin-top: 10px; display: none; }
-        table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; }
-        th, td { text-align: left; padding: 10px 5px; border-bottom: 1px solid #eee; }
-        .list-card { margin-top: 2rem; border-top: 2px dashed #eee; padding-top: 1rem; }
+        :root {
+            --bg: #f5f2f0; --panel: #ffffff; --text: #333; --muted: #888;
+            --accent: #7c3a8c; --accent-hover: #5a2a67; --border: #e0e0e0;
+        }
+        [data-theme="dark"] {
+            --bg: #130a1e; --panel: #1c112b; --text: #f3e8ff; --muted: #b8a3d0;
+            --accent: #a855f7; --accent-hover: #7c3a8c; --border: #2d1b4e;
+        }
+        * { box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; display: flex; height: 100vh; overflow: hidden; transition: background 0.3s; }
+        
+        /* Сайдбар */
+        .sidebar { width: 260px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 1.5rem 1rem; }
+        .logo { font-size: 1.5rem; font-weight: 800; color: var(--accent); margin-bottom: 2rem; text-align: center; }
+        .nav-btn { display: block; width: 100%; text-align: left; padding: 0.8rem 1rem; margin-bottom: 0.5rem; background: transparent; border: none; color: var(--text); border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.2s; }
+        .nav-btn:hover { background: var(--border); }
+        .nav-btn.active { background: var(--accent); color: #fff; }
+        .theme-toggle { margin-top: auto; cursor: pointer; text-align: center; padding: 0.5rem; color: var(--muted); }
 
-        /* ТЁМНАЯ ТЕМА */
-        [data-theme="dark"] body { background-color: #130a1e !important; color: #f3e8ff !important; }
-        [data-theme="dark"] .card { background-color: #1c112b !important; border-color: #2d1b4e !important; color: #f3e8ff !important; }
-        [data-theme="dark"] input, [data-theme="dark"] textarea, [data-theme="dark"] select { background-color: #130a1e !important; color: #f3e8ff !important; border: 1px solid #2d1b4e !important; }
-        [data-theme="dark"] table, [data-theme="dark"] tr, [data-theme="dark"] td, [data-theme="dark"] th { background-color: transparent !important; color: #f3e8ff !important; border-bottom: 1px solid #2d1b4e !important; }
-        [data-theme="dark"] .tabs { border-bottom-color: #2d1b4e !important; }
-        [data-theme="dark"] .tab:not(.active) { color: #b8a3d0 !important; }
-        [data-theme="dark"] .tab.active { background-color: #a855f7 !important; color: #fff !important; }
-        [data-theme="dark"] h2, [data-theme="dark"] h3, [data-theme="dark"] label { color: #f3e8ff !important; }
+        /* Основная область */
+        .main-content { flex-grow: 1; padding: 2rem; overflow-y: auto; }
+        .section { display: none; animation: fadeIn 0.3s ease; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Формы и карточки */
+        .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 12px rgba(0,0,0,0.02); }
+        h2 { margin-top: 0; color: var(--accent); }
+        label { display: block; font-weight: 600; margin: 1rem 0 0.5rem; font-size: 0.9rem; }
+        input, textarea, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-family: inherit; }
+        textarea { resize: vertical; min-height: 120px; }
+        button.btn-primary { background: var(--accent); color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-weight: 600; margin-top: 1.5rem; transition: 0.2s; width: 100%; }
+        button.btn-primary:hover { background: var(--accent-hover); }
+
+        /* Сетка для списков */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+        .item-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem; display: flex; flex-direction: column; justify-content: space-between; }
+        .item-title { font-weight: 700; margin-bottom: 0.5rem; }
+        .item-meta { font-size: 0.8rem; color: var(--muted); margin-bottom: 1rem; }
+        .actions { display: flex; gap: 0.5rem; }
+        .btn-sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; color: white; }
+        .btn-edit { background: #0d6efd; }
+        .btn-del { background: #dc3545; }
     </style>
 </head>
 <body>
 
-    <div class="card" id="loginScreen">
-        <h2>🔐 Вход в админку</h2>
-        <label>Email</label>
-        <input type="email" id="email" placeholder="angel.adel2026@yandex.ru">
-        <label>Пароль</label>
-        <input type="password" id="password" placeholder="********">
-        <button id="loginBtn">Войти</button>
-        <div id="loginMsg" class="msg"></div>
-    </div>
+    <aside class="sidebar">
+        <div class="logo">Ádel Admin</div>
+        <button class="nav-btn active" data-target="dashboard">📊 Главная</button>
+        <button class="nav-btn" data-target="poems">📜 Стихи</button>
+        <button class="nav-btn" data-target="prose">📖 Проза</button>
+        <button class="nav-btn" data-target="humor">😄 Юмор</button>
+        <button class="nav-btn" data-target="collections">📚 Сборники</button>
+        <button class="nav-btn" data-target="settings">⚙️ Настройки</button>
+        <div class="theme-toggle" id="themeToggle">🌓 Сменить тему</div>
+    </aside>
 
-    <div class="card hidden" id="adminScreen">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h2>📝 Управление</h2>
-            <button class="btn-outline" id="logoutBtn" style="margin-top: 0;">Выйти</button>
-        </div>
+    <main class="main-content">
+        <!-- Главная -->
+        <section id="dashboard" class="section active">
+            <h2>Добро пожаловать, Адель!</h2>
+            <div class="card">
+                <p>Выберите раздел в меню слева, чтобы начать работу.</p>
+                <p style="color: var(--muted); font-size: 0.9rem;">Здесь мы позже сделаем статистику: сколько стихов опубликовано, сколько сборников, последние действия.</p>
+            </div>
+        </section>
 
-        <div class="tabs">
-            <div class="tab active" data-type="poem">Стихи</div>
-            <div class="tab" data-type="prose">Проза</div>
-            <div class="tab" data-type="humor">Юмор</div>
-            <div class="tab" data-type="blog">Блог</div>
-            <div class="tab" data-type="collections">Сборники</div>
-            <div class="tab" data-type="orders">Заказы</div>
-            <div class="tab" data-type="guestbook">Гостевая</div>
-        </div>
-
-        <form id="addForm">
-            <h3 id="formTitle">Добавить запись</h3>
-            <input type="hidden" id="editId" value="">
+        <!-- Стихи (шаблон для остальных) -->
+        <section id="poems" class="section">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>Стихи</h2>
+                <button class="btn-primary" style="width: auto; margin: 0;">+ Добавить</button>
+            </div>
             
-            <label>Заголовок</label>
-            <input type="text" id="title" required>
-            
-            <label id="contentLabel">Текст произведения</label>
-            <textarea id="content" required></textarea>
-
-            <div id="proseFields" class="hidden">
-                <label>Краткое описание (для превью)</label>
-                <input type="text" id="description">
+            <div class="card" style="margin-top: 1.5rem;">
+                <h3>Добавление / Редактирование</h3>
+                <form>
+                    <label>Заголовок</label>
+                    <input type="text" placeholder="Название стиха">
+                    <label>Текст</label>
+                    <textarea placeholder="Строки..."></textarea>
+                    <label>Язык</label>
+                    <select><option>Русский</option><option>Испанский</option></select>
+                    <button class="btn-primary">💾 Сохранить</button>
+                </form>
             </div>
 
-            <!-- НОВОЕ: Сборники и главы доступны для ВСЕХ типов (кроме блога и самих сборников) -->
-            <div id="collectionFields" class="hidden">
-                <label>Сборник (если есть)</label>
-                <select id="collectionSelect">
-                    <option value="">-- Без сборника --</option>
-                </select>
-                <label>Порядковый номер (если это цикл/глава)</label>
-                <input type="number" id="chapterNumber" placeholder="Например: 1">
+            <div class="grid">
+                <!-- Пример карточки -->
+                <div class="item-card">
+                    <div>
+                        <div class="item-title">Дождь</div>
+                        <div class="item-meta">RU • 30.11.2026</div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn-sm btn-edit">✏️</button>
+                        <button class="btn-sm btn-del">🗑️</button>
+                    </div>
+                </div>
             </div>
+        </section>
 
-            <div id="imageField" class="hidden">
-                <label>Картинка (необязательно)</label>
-                <input type="file" id="imageFile" accept="image/*">
-                <img id="imagePreview" class="preview-img">
+        <!-- Заглушки для остальных разделов -->
+        <section id="prose" class="section"><h2>Проза</h2><p>Раздел в разработке...</p></section>
+        <section id="humor" class="section"><h2>Юмор</h2><p>Раздел в разработке...</p></section>
+        <section id="collections" class="section"><h2>Сборники</h2><p>Раздел в разработке...</p></section>
+        
+        <!-- Настройки -->
+        <section id="settings" class="section">
+            <h2>Настройки сайта</h2>
+            <div class="card">
+                <h3>Режим профилактики</h3>
+                <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem;">Если включено, на сайте будет показана заглушка.</p>
+                
+                <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                    <input type="checkbox" id="maintenanceToggle" style="width: auto; transform: scale(1.5);">
+                    Включить режим обслуживания
+                </label>
+
+                <label>Текст заглушки</label>
+                <textarea id="maintenanceMsg">Идут технические работы...</textarea>
+
+                <button class="btn-primary" id="saveSettingsBtn">💾 Сохранить настройки</button>
             </div>
+        </section>
+    </main>
 
-            <div id="langField">
-                <label>Язык</label>
-                <select id="language">
-                    <option value="ru">Русский</option>
-                    <option value="es">Испанский</option>
-                    <option value="en">Английский</option>
-                </select>
-            </div>
-
-            <button type="submit" id="saveBtn">💾 Опубликовать</button>
-            <button type="button" id="cancelBtn" class="btn-outline hidden" style="margin-left: 10px;">Отмена</button>
-            <div id="adminMsg" class="msg"></div>
-        </form>
-
-        <div class="list-card" id="contentListCard">
-            <h3>📋 Последние добавленные</h3>
-            <div id="recentList">Загрузка...</div>
-        </div>
-
-        <div class="list-card hidden" id="ordersListCard">
-            <h3>📦 Заказы</h3>
-            <div id="ordersList">Загрузка...</div>
-        </div>
-
-        <div class="list-card hidden" id="guestbookListCard">
-            <h3>💬 Гостевая книга</h3>
-            <div id="guestbookList">Загрузка...</div>
-        </div>
-    </div>
-
-    <script src="bug-report.js"></script>
+    <!-- Подключаем Supabase и наши скрипты -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
     
     <script>
+        // Логика переключения вкладок
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById(btn.dataset.target).classList.add('active');
+            });
+        });
+
+        // Логика смены темы
+        const themeToggle = document.getElementById('themeToggle');
+        const html = document.documentElement;
         
-        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        let currentType = 'poem';
-        let availableCollections = [];
+        if (localStorage.getItem('theme') === 'dark') {
+            html.setAttribute('data-theme', 'dark');
+        }
 
-        // --- АВТОРИЗАЦИЯ ---
-        document.getElementById('loginBtn').onclick = async () => {
-            const email = document.getElementById('email').value;
-            const password = document.getElementById('password').value;
-            const msg = document.getElementById('loginMsg');
-            msg.className = 'msg'; msg.style.display = 'none';
-
-            const { data, error } = await db.auth.signInWithPassword({ email, password });
-            if (error) {
-                msg.textContent = '❌ ' + error.message;
-                msg.className = 'msg error';
+        themeToggle.addEventListener('click', () => {
+            if (html.getAttribute('data-theme') === 'dark') {
+                html.removeAttribute('data-theme');
+                localStorage.setItem('theme', 'light');
             } else {
-                document.getElementById('loginScreen').classList.add('hidden');
-                document.getElementById('adminScreen').classList.remove('hidden');
-                initAdmin();
-            }
-        };
-
-        db.auth.onAuthStateChange((event, session) => {
-            if (session) {
-                document.getElementById('loginScreen').classList.add('hidden');
-                document.getElementById('adminScreen').classList.remove('hidden');
-                initAdmin();
-            } else {
-                document.getElementById('loginScreen').classList.remove('hidden');
-                document.getElementById('adminScreen').classList.add('hidden');
+                html.setAttribute('data-theme', 'dark');
+                localStorage.setItem('theme', 'dark');
             }
         });
-
-        document.getElementById('logoutBtn').onclick = () => db.auth.signOut();
-
-        // --- ИНИЦИАЛИЗАЦИЯ ---
-        async function initAdmin() {
-            await loadCollectionsList();
-            loadRecent();
-        }
-
-        // --- ЗАГРУЗКА СПИСКА СБОРНИКОВ ---
-        async function loadCollectionsList() {
-            const { data } = await db.from('collections').select('*').order('id');
-            availableCollections = data || [];
-            
-            const select = document.getElementById('collectionSelect');
-            select.innerHTML = '<option value="">-- Без сборника --</option>';
-            availableCollections.forEach(col => {
-                select.innerHTML += `<option value="${col.id}">${col.title}</option>`;
-            });
-        }
-
-        // --- ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК ---
-        document.querySelectorAll('.tab').forEach(tab => {
-            tab.onclick = () => {
-                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-                tab.classList.add('active');
-                currentType = tab.dataset.type;
-                
-                const addForm = document.getElementById('addForm');
-                const contentListCard = document.getElementById('contentListCard');
-                const ordersListCard = document.getElementById('ordersListCard');
-                const guestbookListCard = document.getElementById('guestbookListCard');
-
-                addForm.classList.add('hidden');
-                contentListCard.classList.add('hidden');
-                ordersListCard.classList.add('hidden');
-                guestbookListCard.classList.add('hidden');
-
-                addForm.reset();
-                document.getElementById('editId').value = '';
-                document.getElementById('cancelBtn').classList.add('hidden');
-                document.getElementById('saveBtn').textContent = '💾 Опубликовать';
-                document.getElementById('imagePreview').style.display = 'none';
-
-                if (currentType === 'orders') {
-                    ordersListCard.classList.remove('hidden');
-                    loadOrders();
-                } else if (currentType === 'guestbook') {
-                    guestbookListCard.classList.remove('hidden');
-                    loadGuestbook();
-                } else {
-                    addForm.classList.remove('hidden');
-                    contentListCard.classList.remove('hidden');
-                    
-                    const proseFields = document.getElementById('proseFields');
-                    const collectionFields = document.getElementById('collectionFields');
-                    const langField = document.getElementById('langField');
-                    const imageField = document.getElementById('imageField');
-                    const formTitle = document.getElementById('formTitle');
-                    const contentLabel = document.getElementById('contentLabel');
-
-                    proseFields.classList.add('hidden');
-                    collectionFields.classList.add('hidden');
-                    langField.style.display = 'none';
-                    imageField.classList.add('hidden');
-
-                    if (currentType === 'poem') {
-                        formTitle.innerText = 'Добавить стих';
-                        contentLabel.innerText = 'Текст произведения';
-                        langField.style.display = 'block';
-                        collectionFields.classList.remove('hidden'); // Сборники для стихов
-                    } else if (currentType === 'prose') {
-                        formTitle.innerText = 'Добавить рассказ';
-                        contentLabel.innerText = 'Полный текст';
-                        proseFields.classList.remove('hidden');
-                        collectionFields.classList.remove('hidden'); // Сборники для прозы
-                        imageField.classList.remove('hidden');
-                    } else if (currentType === 'humor') {
-                        formTitle.innerText = 'Добавить шутку';
-                        contentLabel.innerText = 'Текст шутки';
-                        collectionFields.classList.remove('hidden'); // Сборники для юмора
-                    } else if (currentType === 'blog') {
-                        formTitle.innerText = 'Добавить запись в блог';
-                        contentLabel.innerText = 'Текст записи';
-                        imageField.classList.remove('hidden');
-                    } else if (currentType === 'collections') {
-                        formTitle.innerText = 'Добавить сборник';
-                        contentLabel.innerText = 'Описание сборника';
-                    }
-                    loadRecent();
-                }
-            };
-        });
-
-        // --- ПРЕВЬЮ КАРТИНКИ ---
-        document.getElementById('imageFile').onchange = (e) => {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    const img = document.getElementById('imagePreview');
-                    img.src = ev.target.result;
-                    img.style.display = 'block';
-                };
-                reader.readAsDataURL(file);
-            }
-        };
-
-        // --- ЗАГРУЗКА КОНТЕНТА В СПИСОК ---
-        async function loadRecent() {
-            const container = document.getElementById('recentList');
-            container.innerHTML = 'Загрузка...';
-            
-            let query;
-            if (currentType === 'blog') {
-                query = db.from('blog').select('id, title').order('created_at', { ascending: false }).limit(20);
-            } else if (currentType === 'collections') {
-                query = db.from('collections').select('id, title').order('id');
-            } else {
-                query = db.from('works').select('id, title, language').eq('type', currentType).order('created_at', { ascending: false }).limit(20);
-            }
-
-            const { data, error } = await query;
-
-            if (error) { container.innerHTML = '❌ Ошибка: ' + error.message; return; }
-            if (!data || data.length === 0) { container.innerHTML = 'Нет записей.'; return; }
-
-            let html = '<table><thead><tr><th>Название</th><th>Язык</th><th>Действие</th></tr></thead><tbody>';
-            data.forEach(item => {
-                const langText = item.language ? item.language : '—';
-                html += `<tr>
-                            <td>${item.title}</td>
-                            <td>${langText}</td>
-                            <td>
-                                <button class="btn-edit" data-id="${item.id}">✏️ Ред.</button>
-                                <button class="btn-danger" data-id="${item.id}">🗑️</button>
-                            </td>
-                         </tr>`;
-            });
-            html += '</tbody></table>';
-            container.innerHTML = html;
-
-            document.querySelectorAll('.btn-edit').forEach(btn => {
-                btn.onclick = () => editItem(parseInt(btn.dataset.id));
-            });
-            document.querySelectorAll('.btn-danger').forEach(btn => {
-                btn.onclick = () => deleteItem(parseInt(btn.dataset.id));
-            });
-        }
-
-        // --- ФУНКЦИИ ДЛЯ ЗАКАЗОВ И ГОСТЕВОЙ (БЕЗ ИЗМЕНЕНИЙ) ---
-        async function loadOrders() {
-            const container = document.getElementById('ordersList');
-            container.innerHTML = 'Загрузка...';
-            const { data, error } = await db.from('orders').select('*').order('created_at', { ascending: false });
-            if (error) { container.innerHTML = '❌ Ошибка: ' + error.message; return; }
-            if (!data || data.length === 0) { container.innerHTML = 'Заказов пока нет.'; return; }
-            // ... (код заказов оставляем как было)
-            container.innerHTML = '<p>Заказы загружены (код без изменений)</p>'; 
-        }
-        async function loadGuestbook() {
-            const container = document.getElementById('guestbookList');
-            container.innerHTML = 'Загрузка...';
-            const { data, error } = await db.from('guestbook').select('*').order('created_at', { ascending: false });
-            if (error) { container.innerHTML = '❌ Ошибка: ' + error.message; return; }
-            if (!data || data.length === 0) { container.innerHTML = 'Отзывов пока нет.'; return; }
-            // ... (код гостевой оставляем как было)
-            container.innerHTML = '<p>Гостевая загружена (код без изменений)</p>'; 
-        }
-
-        // --- ДЕЙСТВИЯ С КОНТЕНТОМ ---
-        async function deleteItem(id) {
-            if (!confirm('Удалить запись?')) return;
-            const tableName = currentType === 'blog' ? 'blog' : (currentType === 'collections' ? 'collections' : 'works');
-            const { error } = await db.from(tableName).delete().eq('id', id);
-            if (error) alert('❌ Ошибка: ' + error.message); else { loadRecent(); if(currentType === 'collections') loadCollectionsList(); }
-        }
-
-        async function editItem(id) {
-            const tableName = currentType === 'blog' ? 'blog' : (currentType === 'collections' ? 'collections' : 'works');
-            const { data: item, error } = await db.from(tableName).select('*').eq('id', id).single();
-            if (error) { alert('Ошибка: ' + error.message); return; }
-
-            document.getElementById('formTitle').innerText = 'Редактировать запись';
-            document.getElementById('editId').value = item.id;
-            document.getElementById('title').value = item.title || '';
-            
-            if (currentType === 'collections') {
-                document.getElementById('content').value = item.description || '';
-            } else {
-                document.getElementById('content').value = item.full_text || item.content || '';
-                document.getElementById('description').value = item.description || '';
-                if (item.collection_id) document.getElementById('collectionSelect').value = item.collection_id;
-                if (item.chapter_number) document.getElementById('chapterNumber').value = item.chapter_number;
-                if (currentType === 'poem' && item.language) document.getElementById('language').value = item.language;
-            }
-
-            const imgPreview = document.getElementById('imagePreview');
-            if (item.image_url) { imgPreview.src = item.image_url; imgPreview.style.display = 'block'; } else { imgPreview.style.display = 'none'; }
-
-            document.getElementById('saveBtn').textContent = '💾 Обновить';
-            document.getElementById('cancelBtn').classList.remove('hidden');
-            document.getElementById('addForm').scrollIntoView({ behavior: 'smooth' });
-        }
-
-        document.getElementById('cancelBtn').onclick = () => {
-            document.getElementById('addForm').reset();
-            document.getElementById('editId').value = '';
-            document.getElementById('imagePreview').style.display = 'none';
-            document.getElementById('formTitle').innerText = 'Добавить запись';
-            document.getElementById('saveBtn').textContent = '💾 Опубликовать';
-            document.getElementById('cancelBtn').classList.add('hidden');
-        };
-
-        // --- СОХРАНЕНИЕ ---
-        document.getElementById('addForm').onsubmit = async (e) => {
-            e.preventDefault();
-            if (currentType === 'orders' || currentType === 'guestbook') return;
-
-            const btn = document.getElementById('saveBtn');
-            const msg = document.getElementById('adminMsg');
-            const editId = document.getElementById('editId').value;
-            
-            btn.disabled = true;
-            btn.textContent = 'Сохранение...';
-            msg.className = 'msg'; msg.style.display = 'none';
-
-            const title = document.getElementById('title').value.trim();
-            const content = document.getElementById('content').value.trim();
-            const language = document.getElementById('language').value;
-            const description = document.getElementById('description').value.trim();
-            const collectionId = document.getElementById('collectionSelect').value || null;
-            const chapterNum = document.getElementById('chapterNumber').value ? parseInt(document.getElementById('chapterNumber').value) : null;
-            const fileInput = document.getElementById('imageFile');
-            
-            let imageUrl = null;
-
-            try {
-                if (fileInput.files.length > 0) {
-                    // (Код загрузки картинки остается без изменений)
-                }
-
-                let dbData = {};
-                const tableName = currentType === 'blog' ? 'blog' : (currentType === 'collections' ? 'collections' : 'works');
-
-                if (currentType === 'collections') {
-                    dbData = { title: title, description: content };
-                } else if (currentType === 'blog') {
-                    dbData = { title: title, content: content, published: true };
-                    if (imageUrl) dbData.image_url = imageUrl;
-                } else {
-                    dbData = {
-                        title: title, 
-                        content: currentType === 'prose' ? (description || 'Проза') : content,
-                        full_text: currentType === 'prose' ? content : null, 
-                        description: currentType === 'prose' ? description : null,
-                        type: currentType, 
-                        language: currentType === 'prose' ? 'ru' : (currentType === 'humor' ? 'ru' : language), 
-                        published: true,
-                        collection_id: collectionId,      // <--- ТЕПЕРЬ ДЛЯ ВСЕХ ТИПОВ
-                        chapter_number: chapterNum       // <--- ТЕПЕРЬ ДЛЯ ВСЕХ ТИПОВ
-                    };
-                    if (imageUrl) dbData.image_url = imageUrl;
-                }
-
-                if (!editId && currentType !== 'blog' && currentType !== 'collections') {
-                    const slug = title.toLowerCase().replace(/[^a-zа-яё0-9]/g, '-').replace(/-+/g, '-');
-                    dbData.slug = slug + '-' + Date.now().toString().slice(-4);
-                }
-
-                if (editId) {
-                    const { error: dbError } = await db.from(tableName).update(dbData).eq('id', editId);
-                    if (dbError) throw new Error("Ошибка базы: " + dbError.message);
-                    msg.textContent = '✅ Обновлено!';
-                } else {
-                    const { error: dbError } = await db.from(tableName).insert(dbData);
-                    if (dbError) throw new Error("Ошибка базы: " + dbError.message);
-                    msg.textContent = '✅ Опубликовано!';
-                }
-
-                msg.className = 'msg ok';
-                document.getElementById('addForm').reset();
-                document.getElementById('editId').value = '';
-                document.getElementById('imagePreview').style.display = 'none';
-                document.getElementById('formTitle').innerText = 'Добавить запись';
-                document.getElementById('cancelBtn').classList.add('hidden');
-                btn.textContent = '💾 Опубликовать';
-                
-                loadRecent();
-                if (currentType === 'collections') loadCollectionsList();
-
-            } catch (err) {
-                msg.textContent = '❌ ' + err.message;
-                msg.className = 'msg error';
-                btn.disabled = false;
-                btn.textContent = editId ? '💾 Обновить' : '💾 Опубликовать';
-            }
-        };
     </script>
 </body>
 </html>
