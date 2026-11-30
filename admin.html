@@ -184,6 +184,22 @@
                 </label>
                 <label>Текст заглушки</label><textarea id="maintenanceMsg">Идут технические работы...</textarea>
                 <button class="btn-primary" id="saveSettingsBtn">💾 Сохранить настройки</button>
+        
+            <div class="card" style="margin-top: 2rem;">
+                <h3>✉️ Шаблон письма для заказов</h3>
+                <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem;">
+                    Этот текст будет отправляться клиенту, когда вы нажимаете «Выполнено» в разделе Заказов. 
+                    Используйте <strong>{name}</strong> для подстановки имени клиента.
+                </p>
+                <label>Тема письма</label>
+                <input type="text" id="emailSubject" value="✨ Ваш заказ готов!">
+                
+                <label>Текст письма (можно использовать HTML-теги для красоты)</label>
+                <textarea id="emailTemplate" style="min-height: 250px; font-family: monospace;"></textarea>
+                
+                <button class="btn-primary" id="saveEmailTemplateBtn">💾 Сохранить шаблон</button>
+                <div id="emailTemplateMsg" style="margin-top: 1rem; font-weight: 600; text-align: center;"></div>
+            </div>
             </div>
         </section>
     </main>
@@ -226,6 +242,32 @@
         // 2. Инициализация
         async function initAdmin() {
             if (document.getElementById('loginMsg')) { window.location.reload(); return; }
+                        // Загрузка шаблона письма
+            const { data: emailSettings } = await db.from('site_settings').select('*').eq('key', 'email_template').single();
+            const defaultHtml = `
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f9f6fc; border-radius: 12px; overflow: hidden;">
+    <div style="background: linear-gradient(135deg, #7c3a8c, #a855f7); color: white; padding: 30px 20px; text-align: center;">
+        <h1 style="margin: 0; font-size: 24px;">✨ Ваш заказ готов!</h1>
+    </div>
+    <div style="padding: 30px 20px; color: #333; line-height: 1.6; background: white; margin: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+        <p>Здравствуйте, <strong>{name}</strong>!</p>
+        <p>Спешу сообщить, что я закончила работу над вашим заказом. Вложила в эти строки частичку души и очень надеюсь, что они отзовутся теплом в вашем сердце.</p>
+        <p>Вы можете ответить на это письмо, чтобы получить готовый текст, или мы свяжемся с вами удобным для вас способом.</p>
+        <br>
+        <p>С теплом и вдохновением,<br><strong style="color: #7c3a8c; font-size: 1.2em;">Ádel 💜</strong></p>
+    </div>
+    <div style="text-align: center; padding: 15px; color: #888; font-size: 12px; background: #f0e6f5;">
+        © 2026 Ádel. Angel de la poesía.
+    </div>
+</div>`;
+            
+            if (emailSettings && emailSettings.value) {
+                document.getElementById('emailSubject').value = emailSettings.value.subject || '✨ Ваш заказ готов!';
+                document.getElementById('emailTemplate').value = emailSettings.value.text || defaultHtml;
+            } else {
+                document.getElementById('emailSubject').value = '✨ Ваш заказ готов!';
+                document.getElementById('emailTemplate').value = defaultHtml;
+            }
             const { data } = await db.from('site_settings').select('*').eq('key', 'maintenance').single();
             if (data && data.value) {
                 document.getElementById('maintenanceToggle').checked = data.value.enabled || false;
@@ -471,17 +513,28 @@
             }).join('');
         }
 
-        window.completeOrder = async function(id, email, name) {
+                window.completeOrder = async function(id, email, name) {
             if (!confirm('Отметить как выполненный и отправить письмо?')) return;
             
             // 1. Обновляем статус
-            const { error } = await db.from('orders').update({ status: 'done', completed_at: new Date() }).eq('id', id);
+            const { error } = await db.from('orders').update({ status: 'done' }).eq('id', id);
             if (error) { alert('Ошибка: ' + error.message); return; }
 
-            // 2. Отправляем письмо через Edge Function (если есть email)
+            // 2. Отправляем письмо
             if (email && email !== 'null') {
-                const subject = 'Ваш заказ выполнен! ✨';
-                const emailText = `<h2>Здравствуйте, ${name || 'друг'}!</h2><p>Ваш заказ на написание произведения выполнен.</p><p>Благодарю за доверие. Надеюсь, строки отзовутся в вашем сердце.</p><br><p>С уважением,<br>Ádel 🕊️♥️</p>`;
+                // Загружаем шаблон из настроек
+                const { data: settings } = await db.from('site_settings').select('*').eq('key', 'email_template').single();
+                
+                let subject = '✨ Ваш заказ готов!';
+                let emailText = `<h2>Здравствуйте, ${name || 'друг'}!</h2><p>Ваш заказ выполнен.</p>`;
+                
+                if (settings && settings.value) {
+                    subject = settings.value.subject || subject;
+                    emailText = settings.value.text || emailText;
+                }
+
+                // Подставляем имя клиента вместо {name}
+                emailText = emailText.replace(/{name}/g, name || 'друг');
                 
                 try {
                     await db.functions.invoke('send-email', {
@@ -504,32 +557,44 @@
         };
 
         // 11. ГОСТЕВАЯ КНИГА
-        async function loadGuestbook() {
+                async function loadGuestbook() {
             const container = document.getElementById('guestbookList');
             const { data, error } = await db.from('guestbook').select('*').order('created_at', { ascending: false });
             if (error) { container.innerHTML = `<p>Ошибка: ${error.message}</p>`; return; }
             if (!data || data.length === 0) { container.innerHTML = '<p style="color: var(--muted);">Отзывов нет.</p>'; return; }
             
             container.innerHTML = data.map(item => {
-                const statusBadge = item.published ? '<span class="badge badge-done">Опубликован</span>' : '<span class="badge badge-warn">На модерации</span>';
+                // Если поле published равно true (или 1), показываем зеленый бейдж, иначе желтый
+                const isPublished = item.published === true || item.published === 1;
+                const statusBadge = isPublished ? '<span class="badge badge-done">Опубликован</span>' : '<span class="badge badge-warn">На модерации</span>';
+                
+                // Кнопка переключения статуса
+                const toggleBtn = isPublished 
+                    ? `<button class="btn-sm btn-warn" onclick="toggleGuestbook(${item.id}, false)">🙈 Скрыть</button>`
+                    : `<button class="btn-sm btn-done" onclick="toggleGuestbook(${item.id}, true)">✅ Одобрить</button>`;
+
                 return `
-                <div class="item-card" style="border-left: 4px solid ${item.published ? 'var(--success)' : 'var(--warning)'};">
+                <div class="item-card" style="border-left: 4px solid ${isPublished ? 'var(--success)' : 'var(--warning)'};">
                     <div style="margin-bottom: 10px;">
                         <div class="item-title">${item.name || 'Аноним'} ${statusBadge}</div>
                         <div class="item-meta">${new Date(item.created_at).toLocaleString('ru-RU')}</div>
                         <div style="background: var(--bg); padding: 10px; border-radius: 8px; font-size: 0.9rem;">${item.text || item.message}</div>
                     </div>
                     <div class="actions">
-                        ${!item.published ? `<button class="btn-sm btn-done" onclick="publishGuestbook(${item.id})">✅ Одобрить</button>` : ''}
-                        <button class="btn-sm btn-del" onclick="deleteGuestbook(${item.id})">🗑️</button>
+                        ${toggleBtn}
+                        <button class="btn-sm btn-del" onclick="deleteGuestbook(${item.id})">🗑️ Удалить</button>
                     </div>
                 </div>`;
             }).join('');
         }
 
-        window.publishGuestbook = async function(id) {
-            const { error } = await db.from('guestbook').update({ published: true }).eq('id', id);
-            if (error) alert('Ошибка: ' + error.message); else loadGuestbook();
+                window.toggleGuestbook = async function(id, makePublished) {
+            const { error } = await db.from('guestbook').update({ published: makePublished }).eq('id', id);
+            if (error) {
+                alert('Ошибка: ' + error.message);
+            } else {
+                loadGuestbook(); // Обновляем список
+            }
         };
 
         window.deleteGuestbook = async function(id) {
@@ -537,6 +602,32 @@
             const { error } = await db.from('guestbook').delete().eq('id', id);
             if (error) alert('Ошибка: ' + error.message); else loadGuestbook();
         };
+
+                // Сохранение шаблона письма
+        document.getElementById('saveEmailTemplateBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('saveEmailTemplateBtn');
+            const msg = document.getElementById('emailTemplateMsg');
+            const subject = document.getElementById('emailSubject').value.trim();
+            const text = document.getElementById('emailTemplate').value.trim();
+            
+            btn.textContent = 'Сохранение...'; btn.disabled = true;
+            
+            const { error } = await db.from('site_settings').upsert({
+                key: 'email_template',
+                value: { subject: subject, text: text },
+                updated_at: new Date().toISOString()
+            });
+            
+            btn.textContent = '💾 Сохранить шаблон'; btn.disabled = false;
+            
+            if (error) {
+                msg.style.color = 'var(--danger)';
+                msg.textContent = '❌ Ошибка: ' + error.message;
+            } else {
+                msg.style.color = 'var(--success)';
+                msg.textContent = '✅ Шаблон сохранен!';
+            }
+        });
     </script>
 </body>
 </html>
