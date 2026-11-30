@@ -218,15 +218,24 @@
         }
 
         // 4. Фильтры и отрисовка
-        function applyFilters() {
+                function applyFilters() {
             let filtered = allWorks;
             
+            // Фильтр по категории (Стихи, Проза, Юмор)
             if (activeType !== 'all') {
                 filtered = filtered.filter(work => work.type === activeType);
             }
+            
+            // Фильтр по языку (применяем ТОЛЬКО если выбраны Стихи)
+            if (activeType === 'poem' && activeLang !== 'all') {
+                filtered = filtered.filter(work => work.lang === activeLang);
+            }
+            
+            // Поиск
             if (searchTerm) {
                 filtered = filtered.filter(work => work.title.toLowerCase().includes(searchTerm));
             }
+            
             displayWorks(filtered);
         }
 
@@ -329,28 +338,38 @@
             const isSiteOk = await checkMaintenance();
             if (isSiteOk) loadData();
             
+                        // Обработчик фильтров по типу
             document.querySelectorAll('[data-type]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     document.querySelectorAll('[data-type]').forEach(b => b.classList.remove('active-filter'));
                     btn.classList.add('active-filter');
                     activeType = btn.getAttribute('data-type');
+                    
+                    // Показываем/скрываем фильтры по языкам
+                    const langFilters = document.getElementById('langFilters');
+                    if (activeType === 'poem') {
+                        langFilters.style.display = 'flex';
+                    } else {
+                        langFilters.style.display = 'none';
+                        // Сбрасываем фильтр по языку, если ушли из стихов
+                        activeLang = 'all';
+                        document.querySelectorAll('.lang-filter').forEach(b => b.classList.remove('active-filter'));
+                        document.querySelector('.lang-filter[data-lang="all"]').classList.add('active-filter');
+                    }
+                    
                     applyFilters();
                 });
             });
 
-            document.getElementById('searchInput').addEventListener('input', (e) => {
-                searchTerm = e.target.value.toLowerCase();
-                applyFilters();
+            // Обработчик фильтров по языку
+            document.querySelectorAll('.lang-filter').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.lang-filter').forEach(b => b.classList.remove('active-filter'));
+                    btn.classList.add('active-filter');
+                    activeLang = btn.getAttribute('data-lang');
+                    applyFilters();
+                });
             });
-
-            document.getElementById('modalClose').addEventListener('click', closeModal);
-            document.getElementById('modal').addEventListener('click', (e) => {
-                if (e.target === document.getElementById('modal')) closeModal();
-            });
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') closeModal();
-            });
-        });
     </script>
 </body>
 </html>
