@@ -49,6 +49,7 @@
         .btn-sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; color: white; }
         .btn-edit { background: #0d6efd; }
         .btn-del { background: #dc3545; }
+        .btn-edit-mode { background: #6c757d; }
     </style>
 </head>
 <body>
@@ -66,7 +67,6 @@
 
     <main class="main-content">
         <!-- Главная -->
-                <!-- Главная -->
         <section id="dashboard" class="section active">
             <h2>Добро пожаловать, Адель!</h2>
             
@@ -91,15 +91,14 @@
             </div>
         </section>
 
-        <!-- Стихи (шаблон для остальных) -->
-                <!-- Стихи -->
+        <!-- Стихи -->
         <section id="poems" class="section">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <h2>Стихи</h2>
             </div>
             
             <div class="card" style="margin-top: 1.5rem;">
-                <h3>Добавить стих</h3>
+                <h3 id="poemFormTitle">Добавить стих</h3>
                 <form id="poemForm">
                     <label>Заголовок</label>
                     <input type="text" id="poemTitle" placeholder="Название стиха" required>
@@ -132,15 +131,14 @@
             </div>
         </section>
 
-        <!-- Заглушки для остальных разделов -->
-                <!-- Проза -->
+        <!-- Проза -->
         <section id="prose" class="section">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <h2>Проза</h2>
             </div>
             
             <div class="card" style="margin-top: 1.5rem;">
-                <h3>Добавить рассказ</h3>
+                <h3 id="proseFormTitle">Добавить рассказ</h3>
                 <form id="proseForm">
                     <label>Заголовок</label>
                     <input type="text" id="proseTitle" placeholder="Название рассказа" required>
@@ -173,7 +171,7 @@
             </div>
             
             <div class="card" style="margin-top: 1.5rem;">
-                <h3>Добавить шутку</h3>
+                <h3 id="humorFormTitle">Добавить шутку</h3>
                 <form id="humorForm">
                     <label>Заголовок (или первая фраза)</label>
                     <input type="text" id="humorTitle" placeholder="Например: Юмор дня" required>
@@ -198,7 +196,8 @@
                 </div>
             </div>
         </section>
-                        <!-- Сборники -->
+
+        <!-- Сборники -->
         <section id="collections" class="section">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <h2>Сборники</h2>
@@ -253,22 +252,20 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     
-       <script>
+    <script>
+        // --- ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ---
+        let editingId = null;
+        let editingType = null;
+        let editingContainer = null;
+
         // 1. Проверка авторизации
         db.auth.getSession().then(({ data: { session } }) => {
-            if (!session) {
-                // Если не вошел — показываем окно входа
-                showLogin();
-            } else {
-                // Если вошел — загружаем данные
-                initAdmin();
-                loadStats();
-            }
+            if (!session) showLogin();
+            else { initAdmin(); loadStats(); }
         });
 
-        // Слушаем изменения авторизации
         db.auth.onAuthStateChange((event, session) => {
-            if (event === 'SIGNED_IN') initAdmin();
+            if (event === 'SIGNED_IN') { initAdmin(); loadStats(); }
             if (event === 'SIGNED_OUT') showLogin();
         });
 
@@ -288,48 +285,30 @@
             const email = document.getElementById('loginEmail').value;
             const password = document.getElementById('loginPass').value;
             const msg = document.getElementById('loginMsg');
-            
             msg.textContent = 'Вход...';
             const { error } = await db.auth.signInWithPassword({ email, password });
-            
-            if (error) {
-                msg.textContent = '❌ ' + error.message;
-            } else {
-                window.location.reload(); // Перезагружаем страницу, чтобы отрисовать интерфейс
-            }
+            if (error) msg.textContent = '❌ ' + error.message;
+            else window.location.reload();
         }
 
-      async function initAdmin() {
-            // Восстанавливаем интерфейс (если был заменен на форму входа)
-            if (document.getElementById('loginMsg')) {
-                window.location.reload(); 
-                return;
-            }
+        // 2. Инициализация
+        async function initAdmin() {
+            if (document.getElementById('loginMsg')) { window.location.reload(); return; }
 
-            // Загружаем настройки
-            const { data, error } = await db.from('site_settings').select('*').eq('key', 'maintenance').single();
+            // Настройки
+            const { data } = await db.from('site_settings').select('*').eq('key', 'maintenance').single();
             if (data && data.value) {
                 document.getElementById('maintenanceToggle').checked = data.value.enabled || false;
                 document.getElementById('maintenanceMsg').value = data.value.message || '';
             }
 
-            // 👇 ДОБАВЛЯЕМ ЗАГРУЗКУ ДЛЯ СТИХОВ 👇
-            if (document.getElementById('poemForm')) {
-                loadCollectionsForSelect();
-                loadRecentPoems();
-            }
-        
-           // 👇 ДОБАВЛЯЕМ ЗАГРУЗКУ ДЛЯ СБОРНИКОВ 👇
-            if (document.getElementById('collectionForm')) {
-                loadRecentCollections();
-            }
-
-                       // Загрузка для Прозы и Юмора
-            if (document.getElementById('proseForm') || document.getElementById('humorForm')) {
-                loadAllCollectionsForSelects();
-                loadRecentWorksByType('prose', 'proseList');
-                loadRecentWorksByType('humor', 'humorList');
-            }
+            // Данные
+            loadCollectionsForSelect();
+            loadRecentPoems();
+            loadAllCollectionsForSelects();
+            loadRecentWorksByType('prose', 'proseList');
+            loadRecentWorksByType('humor', 'humorList');
+            loadRecentCollections();
         }
 
         // 3. Сохранение настроек
@@ -338,26 +317,17 @@
             const isEnabled = document.getElementById('maintenanceToggle').checked;
             const msgText = document.getElementById('maintenanceMsg').value.trim();
             
-            btn.textContent = 'Сохранение...';
-            btn.disabled = true;
-
+            btn.textContent = 'Сохранение...'; btn.disabled = true;
             const { error } = await db.from('site_settings').upsert({
-                key: 'maintenance',
-                value: { enabled: isEnabled, message: msgText },
-                updated_at: new Date().toISOString()
+                key: 'maintenance', value: { enabled: isEnabled, message: msgText }, updated_at: new Date().toISOString()
             });
+            btn.textContent = '💾 Сохранить настройки'; btn.disabled = false;
 
-            btn.textContent = '💾 Сохранить настройки';
-            btn.disabled = false;
-
-            if (error) {
-                alert('❌ Ошибка: ' + error.message);
-            } else {
-                alert('✅ Настройки сохранены!');
-            }
+            if (error) alert('❌ Ошибка: ' + error.message);
+            else alert('✅ Настройки сохранены!');
         });
 
-        // Логика переключения вкладок и темы (оставляем как было)
+        // 4. Переключение вкладок и темы
         document.querySelectorAll('.nav-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -372,236 +342,57 @@
         if (localStorage.getItem('theme') === 'dark') html.setAttribute('data-theme', 'dark');
         themeToggle.addEventListener('click', () => {
             if (html.getAttribute('data-theme') === 'dark') {
-                html.removeAttribute('data-theme');
-                localStorage.setItem('theme', 'light');
+                html.removeAttribute('data-theme'); localStorage.setItem('theme', 'light');
             } else {
-                html.setAttribute('data-theme', 'dark');
-                localStorage.setItem('theme', 'dark');
+                html.setAttribute('data-theme', 'dark'); localStorage.setItem('theme', 'dark');
             }
         });
 
-        // ==========================================
-        // ЛОГИКА ДЛЯ ВКЛАДКИ "СТИХИ"
-        // ==========================================
-        
-        // Функция генерации slug (транслитерация + случайные цифры)
+        // --- ВСПОМОГАТЕЛЬНЫЕ ---
         function generateSlug(title) {
-            const map = {
-                'а':'a', 'б':'b', 'в':'v', 'г':'g', 'д':'d', 'е':'e', 'ё':'e', 'ж':'zh', 'з':'z', 'и':'i', 'й':'y',
-                'к':'k', 'л':'l', 'м':'m', 'н':'n', 'о':'o', 'п':'p', 'р':'r', 'с':'s', 'т':'t', 'у':'u', 'ф':'f',
-                'х':'h', 'ц':'ts', 'ч':'ch', 'ш':'sh', 'щ':'sch', 'ъ':'', 'ы':'y', 'ь':'', 'э':'e', 'ю':'yu', 'я':'ya'
-            };
-            
+            const map = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'h','ц':'ts','ч':'ch','ш':'sh','щ':'sch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya'};
             let slug = title.toLowerCase().split('').map(char => map[char] || char).join('');
             slug = slug.replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-            const randomId = Math.floor(1000 + Math.random() * 9000); // 4 случайные цифры
-            return `${slug}-${randomId}`;
+            return `${slug}-${Math.floor(1000 + Math.random() * 9000)}`;
         }
 
-        // Загрузка сборников в выпадающий список
         async function loadCollectionsForSelect() {
             const { data } = await db.from('collections').select('id, title').order('id');
             const select = document.getElementById('poemCollection');
             if (!select) return;
             select.innerHTML = '<option value="">-- Без сборника --</option>';
-            if (data) {
-                data.forEach(col => {
-                    select.innerHTML += `<option value="${col.id}">${col.title}</option>`;
-                });
-            }
+            if (data) data.forEach(col => select.innerHTML += `<option value="${col.id}">${col.title}</option>`);
         }
 
-        // Загрузка последних добавленных стихов
-        async function loadRecentPoems() {
-            const container = document.getElementById('poemsList');
-            if (!container) return;
-            
-            const { data, error } = await db.from('works')
-                .select('id, title, slug, language')
-                .eq('type', 'poem')
-                .order('created_at', { ascending: false })
-                .limit(10);
-
-            if (error || !data) {
-                container.innerHTML = '<p>Ошибка загрузки.</p>';
-                return;
-            }
-
-            if (data.length === 0) {
-                container.innerHTML = '<p style="color: var(--muted);">Стихов пока нет.</p>';
-                return;
-            }
-
-            container.innerHTML = data.map(item => `
-                <div class="item-card">
-                    <div>
-                        <div class="item-title">${item.title}</div>
-                        <div class="item-meta">${item.language ? item.language.toUpperCase() : 'RU'} • ${item.slug || 'без ссылки'}</div>
-                    </div>
-                    <div class="actions">
-                        <button class="btn-sm btn-edit" onclick="navigator.clipboard.writeText('https://angel-adel.github.io/angel/works.html?slug=${item.slug}'); alert('Ссылка скопирована!');">🔗</button>
-                        <button class="btn-sm btn-del" onclick="deletePoem(${item.id})">🗑️</button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        // Удаление стиха
-        window.deletePoem = async function(id) {
-            if (!confirm('Удалить этот стих?')) return;
-            const { error } = await db.from('works').delete().eq('id', id);
-            if (error) alert('Ошибка: ' + error.message);
-            else loadRecentPoems();
-        };
-
-        // Обработка отправки формы
-        const poemForm = document.getElementById('poemForm');
-        if (poemForm) {
-            poemForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const btn = document.getElementById('savePoemBtn');
-                const msg = document.getElementById('poemMsg');
-                
-                btn.disabled = true;
-                btn.textContent = 'Сохранение...';
-                msg.textContent = '';
-
-                const title = document.getElementById('poemTitle').value.trim();
-                const content = document.getElementById('poemContent').value.trim();
-                const language = document.getElementById('poemLang').value;
-                const collectionId = document.getElementById('poemCollection').value || null;
-                
-                const slug = generateSlug(title);
-
-                const { data, error } = await db.from('works').insert([{
-                    title: title,
-                    content: content,
-                    language: language,
-                    type: 'poem',
-                    published: true,
-                    slug: slug,
-                    collection_id: collectionId
-                }]).select('slug').single();
-
-                btn.disabled = false;
-                btn.textContent = '💾 Опубликовать';
-
-                if (error) {
-                    msg.style.color = '#dc3545';
-                    msg.textContent = '❌ Ошибка: ' + error.message;
-                } else {
-                    msg.style.color = '#198754';
-                    const link = `https://angel-adel.github.io/angel/works.html?slug=${data.slug}`;
-                    msg.innerHTML = `✅ Опубликовано! <br> 
-                        <a href="${link}" target="_blank" style="color: var(--accent);">Открыть ссылку</a>
-                        <button type="button" style="margin-left: 10px; padding: 4px 8px; cursor: pointer;" onclick="navigator.clipboard.writeText('${link}'); this.textContent='Скопировано'">📋 Копировать</button>`;
-                    
-                    poemForm.reset();
-                    loadRecentPoems(); // Обновляем список снизу
-                }
-            });
-        }
-
-                   // ==========================================
-        // УНИВЕРСАЛЬНАЯ ЛОГИКА ДЛЯ ПРОЗЫ И ЮМОРА
-        // ==========================================
-
-        // Загрузка сборников для выпадающих списков
         async function loadAllCollectionsForSelects() {
             const { data } = await db.from('collections').select('id, title').order('id');
-            const selects = ['proseCollection', 'humorCollection'];
-            
-            selects.forEach(id => {
+            ['proseCollection', 'humorCollection'].forEach(id => {
                 const select = document.getElementById(id);
                 if (!select) return;
                 select.innerHTML = '<option value="">-- Без сборника --</option>';
-                if (data) {
-                    data.forEach(col => {
-                        select.innerHTML += `<option value="${col.id}">${col.title}</option>`;
-                    });
-                }
+                if (data) data.forEach(col => select.innerHTML += `<option value="${col.id}">${col.title}</option>`);
             });
         }
 
-        // Универсальная функция загрузки списков
-        async function loadRecentWorksByType(type, containerId) {
-            const container = document.getElementById(containerId);
-            if (!container) return;
-            
-            const { data, error } = await db.from('works')
-                .select('id, title, slug, language')
-                .eq('type', type)
-                .order('created_at', { ascending: false })
-                .limit(10);
-
-            if (error || !data) {
-                container.innerHTML = '<p>Ошибка загрузки.</p>';
-                return;
-            }
-
-            if (data.length === 0) {
-                container.innerHTML = '<p style="color: var(--muted);">Записей пока нет.</p>';
-                return;
-            }
-
-            container.innerHTML = data.map(item => `
-                <div class="item-card">
-                    <div>
-                        <div class="item-title">${item.title}</div>
-                        <div class="item-meta">${item.slug || 'без ссылки'}</div>
-                    </div>
-                    <div class="actions">
-                        <button class="btn-sm btn-edit" onclick="navigator.clipboard.writeText('https://angel-adel.github.io/angel/works.html?slug=${item.slug}'); alert('Ссылка скопирована!');">🔗</button>
-                        <button class="btn-sm btn-del" onclick="deleteWork(${item.id}, '${type}', '${containerId}')">🗑️</button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        // Универсальное удаление
-        window.deleteWork = async function(id, type, containerId) {
-            if (!confirm('Удалить эту запись?')) return;
-            const { error } = await db.from('works').delete().eq('id', id);
-            if (error) alert('Ошибка: ' + error.message);
-            else loadRecentWorksByType(type, containerId);
-        };
-
-                   // ==========================================
-        // СТАТИСТИКА
-        // ==========================================
+        // --- СТАТИСТИКА ---
         async function loadStats() {
-            // 1. Всего прочтений
             const { count: total } = await db.from('page_views').select('*', { count: 'exact', head: true });
-            const statTotal = document.getElementById('statTotalReads');
-            if (statTotal) statTotal.innerText = total || 0;
+            if (document.getElementById('statTotalReads')) document.getElementById('statTotalReads').innerText = total || 0;
 
-            // 2. Прочтений сегодня
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const { count: todayCount } = await db.from('page_views').select('*', { count: 'exact', head: true })
-                .gte('created_at', today.toISOString());
-            const statToday = document.getElementById('statTodayReads');
-            if (statToday) statToday.innerText = todayCount || 0;
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            const { count: todayCount } = await db.from('page_views').select('*', { count: 'exact', head: true }).gte('created_at', today.toISOString());
+            if (document.getElementById('statTodayReads')) document.getElementById('statTodayReads').innerText = todayCount || 0;
 
-            // 3. Топ произведение
-            // (Грузим все просмотры и считаем на клиенте, чтобы не городить сложные SQL-запросы)
             const { data: allReads } = await db.from('page_views').select('work_id');
             if (allReads && allReads.length > 0) {
                 const counts = {};
                 allReads.forEach(r => { if(r.work_id) counts[r.work_id] = (counts[r.work_id] || 0) + 1; });
                 const topId = Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b);
-                
                 const { data: work } = await db.from('works').select('title').eq('id', topId).single();
-                const statTop = document.getElementById('statTopWork');
-                if (statTop) statTop.innerText = work ? `«${work.title}»` : '—';
+                if (document.getElementById('statTopWork')) document.getElementById('statTopWork').innerText = work ? `«${work.title}»` : '—';
             }
 
-            // 4. Последние 5 прочтений
-            const { data: recent } = await db.from('page_views')
-                .select('created_at, works(title)')
-                .order('created_at', { ascending: false })
-                .limit(5);
-            
+            const { data: recent } = await db.from('page_views').select('created_at, works(title)').order('created_at', { ascending: false }).limit(5);
             const listContainer = document.getElementById('recentReadsList');
             if (listContainer) {
                 if (recent && recent.length > 0) {
@@ -611,87 +402,80 @@
                             <span style="font-size: 0.85rem;">${new Date(r.created_at).toLocaleString('ru-RU')}</span>
                         </div>
                     `).join('');
-                } else {
-                    listContainer.innerHTML = 'Пока нет прочтений.';
-                }
+                } else listContainer.innerHTML = 'Пока нет прочтений.';
             }
         }
 
-        // Универсальная отправка формы
-        function setupWorkForm(formId, type, titleId, contentId, collectionId, btnId, msgId, listContainerId) {
-            const form = document.getElementById(formId);
-            if (!form) return;
+        // --- СТИХИ ---
+        async function loadRecentPoems() {
+            const container = document.getElementById('poemsList');
+            if (!container) return;
+            const { data } = await db.from('works').select('id, title, slug, language').eq('type', 'poem').order('created_at', { ascending: false }).limit(10);
+            
+            if (!data || data.length === 0) { container.innerHTML = '<p style="color: var(--muted);">Стихов пока нет.</p>'; return; }
 
-            form.addEventListener('submit', async (e) => {
+            container.innerHTML = data.map(item => `
+                <div class="item-card">
+                    <div>
+                        <div class="item-title">${item.title}</div>
+                        <div class="item-meta">${item.language ? item.language.toUpperCase() : 'RU'} • ${item.slug || 'без ссылки'}</div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn-sm btn-edit-mode" onclick="editWork(${item.id}, 'poem', 'poemsList')" title="Редактировать">✏️</button>
+                        <button class="btn-sm btn-edit" onclick="navigator.clipboard.writeText('https://angel-adel.github.io/angel/works.html?slug=${item.slug}'); alert('Ссылка скопирована!');" title="Скопировать ссылку">🔗</button>
+                        <button class="btn-sm btn-del" onclick="deleteWork(${item.id}, 'poem', 'poemsList')" title="Удалить">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        const poemForm = document.getElementById('poemForm');
+        if (poemForm) {
+            poemForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
-                const btn = document.getElementById(btnId);
-                const msg = document.getElementById(msgId);
-                
-                btn.disabled = true;
-                btn.textContent = 'Сохранение...';
-                msg.textContent = '';
+                const btn = document.getElementById('savePoemBtn');
+                const msg = document.getElementById('poemMsg');
+                btn.disabled = true; btn.textContent = 'Сохранение...'; msg.textContent = '';
 
-                const title = document.getElementById(titleId).value.trim();
-                const content = document.getElementById(contentId).value.trim();
-                const colId = document.getElementById(collectionId).value || null;
-                
+                const title = document.getElementById('poemTitle').value.trim();
+                const content = document.getElementById('poemContent').value.trim();
+                const language = document.getElementById('poemLang').value;
+                const collectionId = document.getElementById('poemCollection').value || null;
                 const slug = generateSlug(title);
 
-                const { data, error } = await db.from('works').insert([{
-                    title: title,
-                    content: content,
-                    language: 'ru',
-                    type: type,
-                    published: true,
-                    slug: slug,
-                    collection_id: colId
-                }]).select('slug').single();
+                let dbOp;
+                if (editingId) {
+                    dbOp = db.from('works').update({ title, content, language, collection_id: collectionId }).eq('id', editingId);
+                } else {
+                    dbOp = db.from('works').insert([{ title, content, language, type: 'poem', published: true, slug, collection_id: collectionId }]);
+                }
 
-                btn.disabled = false;
-                btn.textContent = '💾 Опубликовать';
+                const { data, error } = await dbOp.select('slug').single();
+                btn.disabled = false; btn.textContent = editingId ? '💾 Обновить' : '💾 Опубликовать';
 
                 if (error) {
-                    msg.style.color = '#dc3545';
-                    msg.textContent = '❌ Ошибка: ' + error.message;
+                    msg.style.color = '#dc3545'; msg.textContent = '❌ Ошибка: ' + error.message;
                 } else {
                     msg.style.color = '#198754';
                     const link = `https://angel-adel.github.io/angel/works.html?slug=${data.slug}`;
-                    msg.innerHTML = `✅ Опубликовано! <br> 
+                    msg.innerHTML = `✅ ${editingId ? 'Обновлено' : 'Опубликовано'}! <br> 
                         <a href="${link}" target="_blank" style="color: var(--accent);">Открыть ссылку</a>
                         <button type="button" style="margin-left: 10px; padding: 4px 8px; cursor: pointer;" onclick="navigator.clipboard.writeText('${link}'); this.textContent='Скопировано'">📋 Копировать</button>`;
                     
-                    form.reset();
-                    loadRecentWorksByType(type, listContainerId);
+                    poemForm.reset();
+                    if (editingId) resetFormMode('poem');
+                    loadRecentPoems();
                 }
             });
         }
 
-        // Инициализация обеих форм
-        setupWorkForm('proseForm', 'prose', 'proseTitle', 'proseContent', 'proseCollection', 'saveProseBtn', 'proseMsg', 'proseList');
-        setupWorkForm('humorForm', 'humor', 'humorTitle', 'humorContent', 'humorCollection', 'saveHumorBtn', 'humorMsg', 'humorList');
-
-        // ==========================================
-        // ЛОГИКА ДЛЯ ВКЛАДКИ "СБОРНИКИ"
-        // ==========================================
-
-        // Загрузка списка сборников
-        async function loadRecentCollections() {
-            const container = document.getElementById('collectionsList');
+        // --- УНИВЕРСАЛЬНАЯ ЛОГИКА ДЛЯ ПРОЗЫ И ЮМОРА ---
+        async function loadRecentWorksByType(type, containerId) {
+            const container = document.getElementById(containerId);
             if (!container) return;
+            const { data } = await db.from('works').select('id, title, slug').eq('type', type).order('created_at', { ascending: false }).limit(10);
             
-            const { data, error } = await db.from('collections')
-                .select('id, title, slug')
-                .order('created_at', { ascending: false });
-
-            if (error || !data) {
-                container.innerHTML = '<p>Ошибка загрузки.</p>';
-                return;
-            }
-
-            if (data.length === 0) {
-                container.innerHTML = '<p style="color: var(--muted);">Сборников пока нет.</p>';
-                return;
-            }
+            if (!data || data.length === 0) { container.innerHTML = '<p style="color: var(--muted);">Записей пока нет.</p>'; return; }
 
             container.innerHTML = data.map(item => `
                 <div class="item-card">
@@ -700,56 +484,98 @@
                         <div class="item-meta">${item.slug || 'без ссылки'}</div>
                     </div>
                     <div class="actions">
-                        <button class="btn-sm btn-edit" onclick="navigator.clipboard.writeText('https://angel-adel.github.io/angel/collection.html?slug=${item.slug}'); alert('Ссылка скопирована!');">🔗</button>
-                        <button class="btn-sm btn-del" onclick="deleteCollection(${item.id})">🗑️</button>
+                        <button class="btn-sm btn-edit-mode" onclick="editWork(${item.id}, '${type}', '${containerId}')" title="Редактировать">✏️</button>
+                        <button class="btn-sm btn-edit" onclick="navigator.clipboard.writeText('https://angel-adel.github.io/angel/works.html?slug=${item.slug}'); alert('Ссылка скопирована!');" title="Скопировать ссылку">🔗</button>
+                        <button class="btn-sm btn-del" onclick="deleteWork(${item.id}, '${type}', '${containerId}')" title="Удалить">🗑️</button>
                     </div>
                 </div>
             `).join('');
         }
 
-        // Удаление сборника
-        window.deleteCollection = async function(id) {
-            if (!confirm('Удалить этот сборник? (Произведения останутся, но потеряют привязку)')) return;
-            const { error } = await db.from('collections').delete().eq('id', id);
-            if (error) alert('Ошибка: ' + error.message);
-            else {
-                loadRecentCollections();
-                loadCollectionsForSelect(); // Обновляем список в стихах
-            }
-        };
+        function setupWorkForm(formId, type, titleId, contentId, collectionId, btnId, msgId, listContainerId) {
+            const form = document.getElementById(formId);
+            if (!form) return;
 
-        // Обработка формы создания сборника
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById(btnId);
+                const msg = document.getElementById(msgId);
+                btn.disabled = true; btn.textContent = 'Сохранение...'; msg.textContent = '';
+
+                const title = document.getElementById(titleId).value.trim();
+                const content = document.getElementById(contentId).value.trim();
+                const colId = document.getElementById(collectionId).value || null;
+                const slug = generateSlug(title);
+
+                let dbOp;
+                if (editingId) {
+                    dbOp = db.from('works').update({ title, content, collection_id: colId }).eq('id', editingId);
+                } else {
+                    dbOp = db.from('works').insert([{ title, content, language: 'ru', type, published: true, slug, collection_id: colId }]);
+                }
+
+                const { data, error } = await dbOp.select('slug').single();
+                btn.disabled = false; btn.textContent = editingId ? '💾 Обновить' : '💾 Опубликовать';
+
+                if (error) {
+                    msg.style.color = '#dc3545'; msg.textContent = '❌ Ошибка: ' + error.message;
+                } else {
+                    msg.style.color = '#198754';
+                    const link = `https://angel-adel.github.io/angel/works.html?slug=${data.slug}`;
+                    msg.innerHTML = `✅ ${editingId ? 'Обновлено' : 'Опубликовано'}! <br> 
+                        <a href="${link}" target="_blank" style="color: var(--accent);">Открыть ссылку</a>
+                        <button type="button" style="margin-left: 10px; padding: 4px 8px; cursor: pointer;" onclick="navigator.clipboard.writeText('${link}'); this.textContent='Скопировано'">📋 Копировать</button>`;
+                    
+                    form.reset();
+                    if (editingId) resetFormMode(type);
+                    loadRecentWorksByType(type, listContainerId);
+                }
+            });
+        }
+
+        setupWorkForm('proseForm', 'prose', 'proseTitle', 'proseContent', 'proseCollection', 'saveProseBtn', 'proseMsg', 'proseList');
+        setupWorkForm('humorForm', 'humor', 'humorTitle', 'humorContent', 'humorCollection', 'saveHumorBtn', 'humorMsg', 'humorList');
+
+        // --- СБОРНИКИ ---
+        async function loadRecentCollections() {
+            const container = document.getElementById('collectionsList');
+            if (!container) return;
+            const { data } = await db.from('collections').select('id, title, slug').order('created_at', { ascending: false });
+
+            if (!data || data.length === 0) { container.innerHTML = '<p style="color: var(--muted);">Сборников пока нет.</p>'; return; }
+
+            container.innerHTML = data.map(item => `
+                <div class="item-card">
+                    <div>
+                        <div class="item-title">${item.title}</div>
+                        <div class="item-meta">${item.slug || 'без ссылки'}</div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn-sm btn-edit" onclick="navigator.clipboard.writeText('https://angel-adel.github.io/angel/collection.html?slug=${item.slug}'); alert('Ссылка скопирована!');" title="Скопировать ссылку">🔗</button>
+                        <button class="btn-sm btn-del" onclick="deleteCollection(${item.id})" title="Удалить">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
         const collectionForm = document.getElementById('collectionForm');
         if (collectionForm) {
             collectionForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const btn = document.getElementById('saveColBtn');
                 const msg = document.getElementById('colMsg');
-                
-                btn.disabled = true;
-                btn.textContent = 'Создание...';
-                msg.textContent = '';
+                btn.disabled = true; btn.textContent = 'Создание...'; msg.textContent = '';
 
                 const title = document.getElementById('colTitle').value.trim();
                 const desc = document.getElementById('colDesc').value.trim();
                 const image = document.getElementById('colImage').value.trim();
-                
-                // Генерируем slug для сборника
                 const slug = generateSlug(title);
 
-                const { data, error } = await db.from('collections').insert([{
-                    title: title,
-                    description: desc,
-                    image_url: image || null,
-                    slug: slug
-                }]).select('slug').single();
-
-                btn.disabled = false;
-                btn.textContent = '💾 Создать сборник';
+                const { data, error } = await db.from('collections').insert([{ title, description: desc, image_url: image || null, slug }]).select('slug').single();
+                btn.disabled = false; btn.textContent = '💾 Создать сборник';
 
                 if (error) {
-                    msg.style.color = '#dc3545';
-                    msg.textContent = '❌ Ошибка: ' + error.message;
+                    msg.style.color = '#dc3545'; msg.textContent = '❌ Ошибка: ' + error.message;
                 } else {
                     msg.style.color = '#198754';
                     const link = `https://angel-adel.github.io/angel/collection.html?slug=${data.slug}`;
@@ -758,11 +584,65 @@
                         <button type="button" style="margin-left: 10px; padding: 4px 8px; cursor: pointer;" onclick="navigator.clipboard.writeText('${link}'); this.textContent='Скопировано'">📋 Копировать</button>`;
                     
                     collectionForm.reset();
-                    loadRecentCollections(); // Обновляем список сборников
-                    loadCollectionsForSelect(); // Обновляем выпадающий список в стихах
+                    loadRecentCollections();
+                    loadCollectionsForSelect();
+                    loadAllCollectionsForSelects();
                 }
             });
         }
+
+        // --- РЕДАКТИРОВАНИЕ И УДАЛЕНИЕ ---
+        window.editWork = async function(id, type, containerId) {
+            const { data: item, error } = await db.from('works').select('*').eq('id', id).single();
+            if (error) { alert('Ошибка загрузки: ' + error.message); return; }
+
+            editingId = id; editingType = type; editingContainer = containerId;
+
+            let prefix = (type === 'poem') ? 'poem' : type;
+            document.getElementById(prefix + 'Title').value = item.title;
+            document.getElementById(prefix + 'Content').value = item.content;
+            
+            if (type === 'poem') document.getElementById('poemLang').value = item.language || 'ru';
+            const colSelect = document.getElementById(prefix + 'Collection');
+            if (colSelect) colSelect.value = item.collection_id || '';
+
+            const btn = document.getElementById('save' + prefix.charAt(0).toUpperCase() + prefix.slice(1) + 'Btn');
+            const titleHeader = document.getElementById(prefix + 'FormTitle');
+            
+            if (btn) { btn.textContent = '💾 Обновить'; btn.style.background = '#198754'; }
+            if (titleHeader) titleHeader.textContent = 'Редактировать запись';
+
+            document.getElementById(prefix + 'Form').scrollIntoView({ behavior: 'smooth' });
+        };
+
+        window.resetFormMode = function(type) {
+            if (editingId === null) return;
+            let prefix = (type === 'poem') ? 'poem' : type;
+            const btn = document.getElementById('save' + prefix.charAt(0).toUpperCase() + prefix.slice(1) + 'Btn');
+            const titleHeader = document.getElementById(prefix + 'FormTitle');
+
+            if (btn) { btn.textContent = '💾 Опубликовать'; btn.style.background = ''; }
+            if (titleHeader) titleHeader.textContent = type === 'poem' ? 'Добавить стих' : (type === 'prose' ? 'Добавить рассказ' : 'Добавить шутку');
+
+            editingId = null; editingType = null; editingContainer = null;
+        };
+
+        window.deleteWork = async function(id, type, containerId) {
+            if (!confirm('Удалить эту запись?')) return;
+            const { error } = await db.from('works').delete().eq('id', id);
+            if (error) alert('Ошибка: ' + error.message);
+            else {
+                if (type === 'poem') loadRecentPoems();
+                else loadRecentWorksByType(type, containerId);
+            }
+        };
+
+        window.deleteCollection = async function(id) {
+            if (!confirm('Удалить этот сборник? (Произведения останутся, но потеряют привязку)')) return;
+            const { error } = await db.from('collections').delete().eq('id', id);
+            if (error) alert('Ошибка: ' + error.message);
+            else { loadRecentCollections(); loadCollectionsForSelect(); loadAllCollectionsForSelects(); }
+        };
     </script>
 </body>
 </html>
