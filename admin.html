@@ -66,11 +66,28 @@
 
     <main class="main-content">
         <!-- Главная -->
+                <!-- Главная -->
         <section id="dashboard" class="section active">
             <h2>Добро пожаловать, Адель!</h2>
+            
+            <div class="grid" style="margin-bottom: 2rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                <div class="card" style="text-align: center; padding: 1.5rem; margin-bottom: 0;">
+                    <div style="font-size: 2.5rem; color: var(--accent); font-weight: bold;" id="statTotalReads">0</div>
+                    <div style="color: var(--muted); font-weight: 600;">Всего прочтений</div>
+                </div>
+                <div class="card" style="text-align: center; padding: 1.5rem; margin-bottom: 0;">
+                    <div style="font-size: 2.5rem; color: var(--accent); font-weight: bold;" id="statTodayReads">0</div>
+                    <div style="color: var(--muted); font-weight: 600;">Прочитано сегодня</div>
+                </div>
+                <div class="card" style="text-align: center; padding: 1.5rem; margin-bottom: 0;">
+                    <div style="font-size: 1.2rem; color: var(--accent); font-weight: bold; margin-top: 1rem;" id="statTopWork">—</div>
+                    <div style="color: var(--muted); font-weight: 600; margin-top: 0.5rem;">Хит прочтений</div>
+                </div>
+            </div>
+
             <div class="card">
-                <p>Выберите раздел в меню слева, чтобы начать работу.</p>
-                <p style="color: var(--muted); font-size: 0.9rem;">Здесь мы позже сделаем статистику: сколько стихов опубликовано, сколько сборников, последние действия.</p>
+                <h3>📈 Последние прочтения</h3>
+                <div id="recentReadsList" style="margin-top: 1rem; color: var(--muted);">Загрузка...</div>
             </div>
         </section>
 
@@ -245,6 +262,7 @@
             } else {
                 // Если вошел — загружаем данные
                 initAdmin();
+                loadStats();
             }
         });
 
@@ -547,6 +565,57 @@
             if (error) alert('Ошибка: ' + error.message);
             else loadRecentWorksByType(type, containerId);
         };
+
+                   // ==========================================
+        // СТАТИСТИКА
+        // ==========================================
+        async function loadStats() {
+            // 1. Всего прочтений
+            const { count: total } = await db.from('page_views').select('*', { count: 'exact', head: true });
+            const statTotal = document.getElementById('statTotalReads');
+            if (statTotal) statTotal.innerText = total || 0;
+
+            // 2. Прочтений сегодня
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const { count: todayCount } = await db.from('page_views').select('*', { count: 'exact', head: true })
+                .gte('created_at', today.toISOString());
+            const statToday = document.getElementById('statTodayReads');
+            if (statToday) statToday.innerText = todayCount || 0;
+
+            // 3. Топ произведение
+            // (Грузим все просмотры и считаем на клиенте, чтобы не городить сложные SQL-запросы)
+            const { data: allReads } = await db.from('page_views').select('work_id');
+            if (allReads && allReads.length > 0) {
+                const counts = {};
+                allReads.forEach(r => { if(r.work_id) counts[r.work_id] = (counts[r.work_id] || 0) + 1; });
+                const topId = Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b);
+                
+                const { data: work } = await db.from('works').select('title').eq('id', topId).single();
+                const statTop = document.getElementById('statTopWork');
+                if (statTop) statTop.innerText = work ? `«${work.title}»` : '—';
+            }
+
+            // 4. Последние 5 прочтений
+            const { data: recent } = await db.from('page_views')
+                .select('created_at, works(title)')
+                .order('created_at', { ascending: false })
+                .limit(5);
+            
+            const listContainer = document.getElementById('recentReadsList');
+            if (listContainer) {
+                if (recent && recent.length > 0) {
+                    listContainer.innerHTML = recent.map(r => `
+                        <div style="padding: 10px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;">
+                            <strong style="color: var(--text);">${r.works?.title || 'Удалено'}</strong> 
+                            <span style="font-size: 0.85rem;">${new Date(r.created_at).toLocaleString('ru-RU')}</span>
+                        </div>
+                    `).join('');
+                } else {
+                    listContainer.innerHTML = 'Пока нет прочтений.';
+                }
+            }
+        }
 
         // Универсальная отправка формы
         function setupWorkForm(formId, type, titleId, contentId, collectionId, btnId, msgId, listContainerId) {
