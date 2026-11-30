@@ -118,7 +118,36 @@
         <!-- Заглушки для остальных разделов -->
         <section id="prose" class="section"><h2>Проза</h2><p>Раздел в разработке...</p></section>
         <section id="humor" class="section"><h2>Юмор</h2><p>Раздел в разработке...</p></section>
-        <section id="collections" class="section"><h2>Сборники</h2><p>Раздел в разработке...</p></section>
+                <!-- Сборники -->
+        <section id="collections" class="section">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>Сборники</h2>
+            </div>
+            
+            <div class="card" style="margin-top: 1.5rem;">
+                <h3>Добавить сборник</h3>
+                <form id="collectionForm">
+                    <label>Название сборника</label>
+                    <input type="text" id="colTitle" placeholder="Например: Дождь" required>
+                    
+                    <label>Описание</label>
+                    <textarea id="colDesc" placeholder="О чём этот сборник..." required></textarea>
+                    
+                    <label>Ссылка на обложку (необязательно)</label>
+                    <input type="url" id="colImage" placeholder="https://...">
+                    
+                    <button type="submit" class="btn-primary" id="saveColBtn">💾 Создать сборник</button>
+                    <div id="colMsg" style="margin-top: 1rem; font-weight: 600; text-align: center;"></div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Существующие сборники</h3>
+                <div id="collectionsList" class="grid">
+                    <p style="color: var(--muted);">Загрузка...</p>
+                </div>
+            </div>
+        </section>
         
         <!-- Настройки -->
         <section id="settings" class="section">
@@ -207,6 +236,11 @@
             if (document.getElementById('poemForm')) {
                 loadCollectionsForSelect();
                 loadRecentPoems();
+            }
+        
+           // 👇 ДОБАВЛЯЕМ ЗАГРУЗКУ ДЛЯ СБОРНИКОВ 👇
+            if (document.getElementById('collectionForm')) {
+                loadRecentCollections();
             }
         }
 
@@ -376,6 +410,100 @@
                     
                     poemForm.reset();
                     loadRecentPoems(); // Обновляем список снизу
+                }
+            });
+        }
+
+                   // ==========================================
+        // ЛОГИКА ДЛЯ ВКЛАДКИ "СБОРНИКИ"
+        // ==========================================
+
+        // Загрузка списка сборников
+        async function loadRecentCollections() {
+            const container = document.getElementById('collectionsList');
+            if (!container) return;
+            
+            const { data, error } = await db.from('collections')
+                .select('id, title, slug')
+                .order('created_at', { ascending: false });
+
+            if (error || !data) {
+                container.innerHTML = '<p>Ошибка загрузки.</p>';
+                return;
+            }
+
+            if (data.length === 0) {
+                container.innerHTML = '<p style="color: var(--muted);">Сборников пока нет.</p>';
+                return;
+            }
+
+            container.innerHTML = data.map(item => `
+                <div class="item-card">
+                    <div>
+                        <div class="item-title">${item.title}</div>
+                        <div class="item-meta">${item.slug || 'без ссылки'}</div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn-sm btn-edit" onclick="navigator.clipboard.writeText('https://angel-adel.github.io/angel/collection.html?slug=${item.slug}'); alert('Ссылка скопирована!');">🔗</button>
+                        <button class="btn-sm btn-del" onclick="deleteCollection(${item.id})">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Удаление сборника
+        window.deleteCollection = async function(id) {
+            if (!confirm('Удалить этот сборник? (Произведения останутся, но потеряют привязку)')) return;
+            const { error } = await db.from('collections').delete().eq('id', id);
+            if (error) alert('Ошибка: ' + error.message);
+            else {
+                loadRecentCollections();
+                loadCollectionsForSelect(); // Обновляем список в стихах
+            }
+        };
+
+        // Обработка формы создания сборника
+        const collectionForm = document.getElementById('collectionForm');
+        if (collectionForm) {
+            collectionForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('saveColBtn');
+                const msg = document.getElementById('colMsg');
+                
+                btn.disabled = true;
+                btn.textContent = 'Создание...';
+                msg.textContent = '';
+
+                const title = document.getElementById('colTitle').value.trim();
+                const desc = document.getElementById('colDesc').value.trim();
+                const image = document.getElementById('colImage').value.trim();
+                
+                // Генерируем slug для сборника
+                const slug = generateSlug(title);
+
+                const { data, error } = await db.from('collections').insert([{
+                    title: title,
+                    description: desc,
+                    image_url: image || null,
+                    slug: slug
+                }]).select('slug').single();
+
+                btn.disabled = false;
+                btn.textContent = '💾 Создать сборник';
+
+                if (error) {
+                    msg.style.color = '#dc3545';
+                    msg.textContent = '❌ Ошибка: ' + error.message;
+                } else {
+                    msg.style.color = '#198754';
+                    const link = `https://angel-adel.github.io/angel/collection.html?slug=${data.slug}`;
+                    msg.innerHTML = `✅ Сборник создан! <br> 
+                        <a href="${link}" target="_blank" style="color: var(--accent);">Открыть ссылку</a>
+                        <button type="button" style="margin-left: 10px; padding: 4px 8px; cursor: pointer;" onclick="navigator.clipboard.writeText('${link}'); this.textContent='Скопировано'">📋 Копировать</button>`;
+                    
+                    collectionForm.reset();
+                    loadRecentCollections(); // Обновляем список сборников
+                    loadCollectionsForSelect(); // Обновляем выпадающий список в стихах
                 }
             });
         }
