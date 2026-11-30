@@ -361,7 +361,7 @@
                 });
             });
 
-            // Обработчик фильтров по языку
+                        // Обработчик фильтров по языку
             document.querySelectorAll('.lang-filter').forEach(btn => {
                 btn.addEventListener('click', () => {
                     document.querySelectorAll('.lang-filter').forEach(b => b.classList.remove('active-filter'));
@@ -370,6 +370,25 @@
                     applyFilters();
                 });
             });
+
+            // Обработчик поиска
+            document.getElementById('searchInput').addEventListener('input', (e) => {
+                searchTerm = e.target.value.toLowerCase();
+                applyFilters();
+            });
+
+            // Обработчики модального окна
+            document.getElementById('modalClose').addEventListener('click', closeModal);
+            document.getElementById('modal').addEventListener('click', (e) => {
+                if (e.target === document.getElementById('modal')) closeModal();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeModal();
+            });
+        }); // <--- Закрываем DOMContentLoaded
+    </script>
+</body>
+</html>  
     </script>
 </body>
 </html>
