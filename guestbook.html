@@ -166,11 +166,11 @@
             
             try {
                 // Запрашиваем только одобренные отзывы (is_approved = true)
+                                // Запрашиваем только одобренные отзывы (published = true)
                 const { data: reviews, error } = await db
                     .from('guestbook')
                     .select('*')
-                    .eq('is_approved', true)
-                    .eq('published', true)
+                    .eq('published', true) // Убрали is_approved
                     .order('created_at', { ascending: false });
 
                 if (error) throw error;
