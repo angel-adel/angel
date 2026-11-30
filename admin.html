@@ -116,9 +116,72 @@
         </section>
 
         <!-- Заглушки для остальных разделов -->
-        <section id="prose" class="section"><h2>Проза</h2><p>Раздел в разработке...</p></section>
-        <section id="humor" class="section"><h2>Юмор</h2><p>Раздел в разработке...</p></section>
-                <!-- Сборники -->
+                <!-- Проза -->
+        <section id="prose" class="section">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>Проза</h2>
+            </div>
+            
+            <div class="card" style="margin-top: 1.5rem;">
+                <h3>Добавить рассказ</h3>
+                <form id="proseForm">
+                    <label>Заголовок</label>
+                    <input type="text" id="proseTitle" placeholder="Название рассказа" required>
+                    
+                    <label>Текст</label>
+                    <textarea id="proseContent" placeholder="Полный текст..." required style="min-height: 200px;"></textarea>
+                    
+                    <label>Сборник (необязательно)</label>
+                    <select id="proseCollection">
+                        <option value="">-- Без сборника --</option>
+                    </select>
+
+                    <button type="submit" class="btn-primary" id="saveProseBtn">💾 Опубликовать</button>
+                    <div id="proseMsg" style="margin-top: 1rem; font-weight: 600; text-align: center;"></div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Последние рассказы</h3>
+                <div id="proseList" class="grid">
+                    <p style="color: var(--muted);">Загрузка...</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Юмор -->
+        <section id="humor" class="section">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>Юмор</h2>
+            </div>
+            
+            <div class="card" style="margin-top: 1.5rem;">
+                <h3>Добавить шутку</h3>
+                <form id="humorForm">
+                    <label>Заголовок (или первая фраза)</label>
+                    <input type="text" id="humorTitle" placeholder="Например: Юмор дня" required>
+                    
+                    <label>Текст</label>
+                    <textarea id="humorContent" placeholder="Текст шутки..." required></textarea>
+                    
+                    <label>Сборник (необязательно)</label>
+                    <select id="humorCollection">
+                        <option value="">-- Без сборника --</option>
+                    </select>
+
+                    <button type="submit" class="btn-primary" id="saveHumorBtn">💾 Опубликовать</button>
+                    <div id="humorMsg" style="margin-top: 1rem; font-weight: 600; text-align: center;"></div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Последние шутки</h3>
+                <div id="humorList" class="grid">
+                    <p style="color: var(--muted);">Загрузка...</p>
+                </div>
+            </div>
+        </section>
+                        <!-- Сборники -->
         <section id="collections" class="section">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <h2>Сборники</h2>
@@ -242,6 +305,13 @@
             if (document.getElementById('collectionForm')) {
                 loadRecentCollections();
             }
+
+                       // Загрузка для Прозы и Юмора
+            if (document.getElementById('proseForm') || document.getElementById('humorForm')) {
+                loadAllCollectionsForSelects();
+                loadRecentWorksByType('prose', 'proseList');
+                loadRecentWorksByType('humor', 'humorList');
+            }
         }
 
         // 3. Сохранение настроек
@@ -292,7 +362,7 @@
             }
         });
 
-                   // ==========================================
+        // ==========================================
         // ЛОГИКА ДЛЯ ВКЛАДКИ "СТИХИ"
         // ==========================================
         
@@ -415,6 +485,123 @@
         }
 
                    // ==========================================
+        // УНИВЕРСАЛЬНАЯ ЛОГИКА ДЛЯ ПРОЗЫ И ЮМОРА
+        // ==========================================
+
+        // Загрузка сборников для выпадающих списков
+        async function loadAllCollectionsForSelects() {
+            const { data } = await db.from('collections').select('id, title').order('id');
+            const selects = ['proseCollection', 'humorCollection'];
+            
+            selects.forEach(id => {
+                const select = document.getElementById(id);
+                if (!select) return;
+                select.innerHTML = '<option value="">-- Без сборника --</option>';
+                if (data) {
+                    data.forEach(col => {
+                        select.innerHTML += `<option value="${col.id}">${col.title}</option>`;
+                    });
+                }
+            });
+        }
+
+        // Универсальная функция загрузки списков
+        async function loadRecentWorksByType(type, containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            
+            const { data, error } = await db.from('works')
+                .select('id, title, slug, language')
+                .eq('type', type)
+                .order('created_at', { ascending: false })
+                .limit(10);
+
+            if (error || !data) {
+                container.innerHTML = '<p>Ошибка загрузки.</p>';
+                return;
+            }
+
+            if (data.length === 0) {
+                container.innerHTML = '<p style="color: var(--muted);">Записей пока нет.</p>';
+                return;
+            }
+
+            container.innerHTML = data.map(item => `
+                <div class="item-card">
+                    <div>
+                        <div class="item-title">${item.title}</div>
+                        <div class="item-meta">${item.slug || 'без ссылки'}</div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn-sm btn-edit" onclick="navigator.clipboard.writeText('https://angel-adel.github.io/angel/works.html?slug=${item.slug}'); alert('Ссылка скопирована!');">🔗</button>
+                        <button class="btn-sm btn-del" onclick="deleteWork(${item.id}, '${type}', '${containerId}')">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Универсальное удаление
+        window.deleteWork = async function(id, type, containerId) {
+            if (!confirm('Удалить эту запись?')) return;
+            const { error } = await db.from('works').delete().eq('id', id);
+            if (error) alert('Ошибка: ' + error.message);
+            else loadRecentWorksByType(type, containerId);
+        };
+
+        // Универсальная отправка формы
+        function setupWorkForm(formId, type, titleId, contentId, collectionId, btnId, msgId, listContainerId) {
+            const form = document.getElementById(formId);
+            if (!form) return;
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById(btnId);
+                const msg = document.getElementById(msgId);
+                
+                btn.disabled = true;
+                btn.textContent = 'Сохранение...';
+                msg.textContent = '';
+
+                const title = document.getElementById(titleId).value.trim();
+                const content = document.getElementById(contentId).value.trim();
+                const colId = document.getElementById(collectionId).value || null;
+                
+                const slug = generateSlug(title);
+
+                const { data, error } = await db.from('works').insert([{
+                    title: title,
+                    content: content,
+                    language: 'ru',
+                    type: type,
+                    published: true,
+                    slug: slug,
+                    collection_id: colId
+                }]).select('slug').single();
+
+                btn.disabled = false;
+                btn.textContent = '💾 Опубликовать';
+
+                if (error) {
+                    msg.style.color = '#dc3545';
+                    msg.textContent = '❌ Ошибка: ' + error.message;
+                } else {
+                    msg.style.color = '#198754';
+                    const link = `https://angel-adel.github.io/angel/works.html?slug=${data.slug}`;
+                    msg.innerHTML = `✅ Опубликовано! <br> 
+                        <a href="${link}" target="_blank" style="color: var(--accent);">Открыть ссылку</a>
+                        <button type="button" style="margin-left: 10px; padding: 4px 8px; cursor: pointer;" onclick="navigator.clipboard.writeText('${link}'); this.textContent='Скопировано'">📋 Копировать</button>`;
+                    
+                    form.reset();
+                    loadRecentWorksByType(type, listContainerId);
+                }
+            });
+        }
+
+        // Инициализация обеих форм
+        setupWorkForm('proseForm', 'prose', 'proseTitle', 'proseContent', 'proseCollection', 'saveProseBtn', 'proseMsg', 'proseList');
+        setupWorkForm('humorForm', 'humor', 'humorTitle', 'humorContent', 'humorCollection', 'saveHumorBtn', 'humorMsg', 'humorList');
+
+        // ==========================================
         // ЛОГИКА ДЛЯ ВКЛАДКИ "СБОРНИКИ"
         // ==========================================
 
