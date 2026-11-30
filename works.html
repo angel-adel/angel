@@ -68,7 +68,7 @@
 
     <main>
         <h1 style="text-align: center; margin-top: 1rem;">📖 Произведения</h1>
-        <p style="text-align: center; color: var(--text-muted); margin-bottom: 2rem;">Поэзия, проза, юмор и песни — от крылатой поэтессы</p>
+        <p style="text-align: center; color: var(--text-muted); margin-bottom: 2rem;">Поэзия, проза и юмор — от крылатой поэтессы</p>
 
         <div class="top-controls">
             <!-- Фильтры по категориям -->
@@ -77,7 +77,6 @@
                 <button class="filter-btn" data-type="poem">📜 Стихи</button>
                 <button class="filter-btn" data-type="prose">📖 Проза</button>
                 <button class="filter-btn" data-type="humor">😄 Юмор</button>
-                <button class="filter-btn" data-type="song">🎵 Песни</button>
             </div>
 
             <div class="search-box">
@@ -122,7 +121,7 @@
 
     <script>
         let allWorks = [];
-        let activeType = 'all'; // Теперь фильтруем по типу (Стихи, Проза и т.д.)
+        let activeType = 'all';
         let searchTerm = '';
         let currentWork = null;
 
@@ -163,7 +162,7 @@
                     title: item.title,
                     content: item.content,
                     lang: item.language || 'ru',
-                    type: item.type || 'poem',
+                    type: item.type || 'poem', // Если пусто, считаем стихом
                     firstLine: item.content ? item.content.split('\n')[0] : ''
                 }));
 
@@ -226,12 +225,10 @@
             const container = document.getElementById('worksContainer');
             const title = document.getElementById('worksTitle');
             
-            // Меняем заголовок в зависимости от фильтра
             if (activeType === 'all') title.textContent = '📜 Все произведения';
             else if (activeType === 'poem') title.textContent = '📜 Стихи';
             else if (activeType === 'prose') title.textContent = '📖 Проза';
             else if (activeType === 'humor') title.textContent = '😄 Юмор';
-            else if (activeType === 'song') title.textContent = '🎵 Песни';
 
             if (!works.length) {
                 container.innerHTML = '<p class="loading">Ничего не найдено.</p>';
@@ -242,7 +239,6 @@
                 let typeIcon = '📜 Стих';
                 if (work.type === 'prose') typeIcon = '📖 Проза';
                 if (work.type === 'humor') typeIcon = '😄 Юмор';
-                if (work.type === 'song') typeIcon = '🎵 Песня';
 
                 return `
                     <div class="work-card" data-id="${work.id}">
@@ -323,7 +319,6 @@
             const isSiteOk = await checkMaintenance();
             if (isSiteOk) loadData();
             
-            // Обработчик фильтров по типу
             document.querySelectorAll('[data-type]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     document.querySelectorAll('[data-type]').forEach(b => b.classList.remove('active-filter'));
