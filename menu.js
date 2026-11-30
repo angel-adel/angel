@@ -2,8 +2,6 @@ const menuItems = [
     { name: "🏠 Главная", link: "index.html" },
     { name: "📖 Произведения", link: "works.html" },
     { name: "🖼️ Галерея", link: "gallery.html" },
-    { name: "😄 Крылатый юмор", link: "humor.html" },
-    { name: "📝 Проза", link: "prose.html" },
     { name: "✍️ Блог Крылатой", link: "blog.html" },
     { name: "📋 Гостевая книга", link: "guestbook.html" },
     { name: "📦 Заказать", link: "order.html" },
