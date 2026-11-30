@@ -8,8 +8,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
     <link rel="stylesheet" href="style.css">
     <style>
-        /* --- Стили фильтров и поиска --- */
-        .top-controls { max-width: 900px; margin: 0 auto; padding: 0 1rem; }
+        /* --- Фильтры --- */
         .filters-bar { display: flex; flex-wrap: wrap; gap: 0.8rem; justify-content: center; margin: 2rem 0; }
         .filter-btn { background: var(--bg-light, #f9f6fc); border: 1px solid var(--accent-light, #e0d0e8); padding: 0.5rem 1.2rem; border-radius: 30px; cursor: pointer; transition: 0.2s; font-size: 0.9rem; color: var(--text-dark, #333); }
         .filter-btn:hover { background: var(--accent-light, #e0d0e8); color: var(--accent, #7c3a8c); }
@@ -69,14 +68,16 @@
 
     <main>
         <h1 style="text-align: center; margin-top: 1rem;">📖 Произведения</h1>
-        <p style="text-align: center; color: var(--text-muted); margin-bottom: 2rem;">Поэзия, проза, юмор — от крылатой поэтессы</p>
+        <p style="text-align: center; color: var(--text-muted); margin-bottom: 2rem;">Поэзия, проза, юмор и песни — от крылатой поэтессы</p>
 
         <div class="top-controls">
-            <div class="filters-bar" id="filtersBar">
-                <button class="filter-btn active-filter" data-lang="all">🌍 Все языки</button>
-                <button class="filter-btn" data-lang="ru">🇷🇺 Русский</button>
-                <button class="filter-btn" data-lang="es">🇪🇸 Español</button>
-                <button class="filter-btn" data-lang="en">🇬🇧 English</button>
+            <!-- Фильтры по категориям -->
+            <div class="filters-bar" id="typeFilters">
+                <button class="filter-btn active-filter" data-type="all">Всё</button>
+                <button class="filter-btn" data-type="poem">📜 Стихи</button>
+                <button class="filter-btn" data-type="prose">📖 Проза</button>
+                <button class="filter-btn" data-type="humor">😄 Юмор</button>
+                <button class="filter-btn" data-type="song">🎵 Песни</button>
             </div>
 
             <div class="search-box">
@@ -89,7 +90,7 @@
         <div id="collectionsGrid" class="collections-grid"></div>
 
         <!-- Блок произведений -->
-        <h2 class="section-title">📜 Все произведения</h2>
+        <h2 class="section-title" id="worksTitle">📜 Все произведения</h2>
         <div id="worksContainer" class="works-container">
             <div class="loading">Загрузка произведений...</div>
         </div>
@@ -114,20 +115,18 @@
         <a href="index.html">Главная</a> | <a href="about.html">Об авторе</a> | <a href="contacts.html">Контакты</a>
     </footer>
 
-    <!-- Подключаем скрипты -->
     <script src="menu.js"></script>
     <script src="bug-report.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
 
-        <script>
-        // --- ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ---
+    <script>
         let allWorks = [];
-        let activeLang = 'all';
+        let activeType = 'all'; // Теперь фильтруем по типу (Стихи, Проза и т.д.)
         let searchTerm = '';
         let currentWork = null;
 
-        // --- 1. ПРОВЕРКА РЕЖИМА ПРОФИЛАКТИКИ ---
+        // 1. Проверка режима профилактики
         async function checkMaintenance() {
             const { data } = await db.from('site_settings').select('value').eq('key', 'maintenance').single();
             if (data && data.value && data.value.enabled) {
@@ -141,52 +140,47 @@
                         </div>
                     </div>
                 `;
-                return false; // Режим включен, дальше не грузим
+                return false;
             }
-            return true; // Всё ок, грузим сайт
+            return true;
         }
 
-        // --- 2. ЗАГРУЗКА ДАННЫХ ---
+        // 2. Загрузка данных
         async function loadData() {
             const worksContainer = document.getElementById('worksContainer');
-            
             try {
-                // Загружаем стихи (poems)
-                const { data: poems, error: worksError } = await db
+                const { data: works, error } = await db
                     .from('works')
                     .select('id, slug, title, content, language, type')
                     .eq('published', true)
-                    .in('type', ['poem', 'prose', 'humor']) // Можно грузить все типы сразу
                     .order('created_at', { ascending: false });
 
-                if (worksError) throw worksError;
+                if (error) throw error;
 
-                allWorks = (poems || []).map(item => ({
+                allWorks = (works || []).map(item => ({
                     id: item.id,
                     slug: item.slug,
                     title: item.title,
                     content: item.content,
                     lang: item.language || 'ru',
-                    type: item.type,
+                    type: item.type || 'poem',
                     firstLine: item.content ? item.content.split('\n')[0] : ''
                 }));
 
-                applyFilters(); // Отрисовываем список
-                loadCollections(); // Параллельно грузим сборники
-                checkUrlParams(); // Проверяем, не пришли ли мы по прямой ссылке (?slug=...)
-
+                applyFilters();
+                loadCollections();
+                checkUrlParams();
             } catch (error) {
                 worksContainer.innerHTML = `<p class="loading">Ошибка загрузки: ${error.message}</p>`;
             }
         }
 
-        // --- 3. ЗАГРУЗКА СБОРНИКОВ ---
+        // 3. Загрузка сборников
         async function loadCollections() {
             const container = document.getElementById('collectionsGrid');
             const title = document.getElementById('collectionsTitle');
             if (!container) return;
 
-            // Берем только те сборники, у которых есть slug (чтобы не было битых ссылок)
             const { data: collections } = await db
                 .from('collections')
                 .select('id, title, description, image_url, slug')
@@ -199,12 +193,10 @@
                 return;
             }
 
-            title.style.display = 'block'; // Показываем заголовок "Сборники"
-            
+            title.style.display = 'block';
             container.innerHTML = collections.map(col => {
                 const imgUrl = col.image_url || 'https://via.placeholder.com/400x200/7c3a8c/ffffff?text=Сборник';
                 const link = `collection.html?slug=${col.slug}`;
-                
                 return `
                     <a href="${link}" class="collection-card">
                         <img src="${imgUrl}" alt="${escapeHtml(col.title)}" class="collection-cover" loading="lazy">
@@ -217,12 +209,12 @@
             }).join('');
         }
 
-        // --- 4. ФИЛЬТРЫ И ОТРИСОВКА ---
+        // 4. Фильтры и отрисовка
         function applyFilters() {
             let filtered = allWorks;
             
-            if (activeLang !== 'all') {
-                filtered = filtered.filter(work => work.lang === activeLang);
+            if (activeType !== 'all') {
+                filtered = filtered.filter(work => work.type === activeType);
             }
             if (searchTerm) {
                 filtered = filtered.filter(work => work.title.toLowerCase().includes(searchTerm));
@@ -232,17 +224,25 @@
 
         function displayWorks(works) {
             const container = document.getElementById('worksContainer');
+            const title = document.getElementById('worksTitle');
             
+            // Меняем заголовок в зависимости от фильтра
+            if (activeType === 'all') title.textContent = '📜 Все произведения';
+            else if (activeType === 'poem') title.textContent = '📜 Стихи';
+            else if (activeType === 'prose') title.textContent = '📖 Проза';
+            else if (activeType === 'humor') title.textContent = '😄 Юмор';
+            else if (activeType === 'song') title.textContent = '🎵 Песни';
+
             if (!works.length) {
                 container.innerHTML = '<p class="loading">Ничего не найдено.</p>';
                 return;
             }
             
             container.innerHTML = works.map((work) => {
-                // Определяем иконку и название типа
                 let typeIcon = '📜 Стих';
                 if (work.type === 'prose') typeIcon = '📖 Проза';
                 if (work.type === 'humor') typeIcon = '😄 Юмор';
+                if (work.type === 'song') typeIcon = '🎵 Песня';
 
                 return `
                     <div class="work-card" data-id="${work.id}">
@@ -256,7 +256,6 @@
                 `;
             }).join('');
             
-            // Вешаем клики на карточки
             document.querySelectorAll('.work-card').forEach(card => {
                 card.addEventListener('click', () => {
                     const work = allWorks.find(w => w.id == card.dataset.id);
@@ -265,7 +264,7 @@
             });
         }
 
-        // --- 5. МОДАЛЬНОЕ ОКНО ---
+        // 5. Модальное окно и копирование
         function openModal(work) {
             currentWork = work;
             document.getElementById('modalTitle').textContent = work.title;
@@ -279,7 +278,6 @@
             document.body.style.overflow = '';
         }
 
-        // --- 6. КОПИРОВАНИЕ ---
         document.getElementById('btnCopyText').addEventListener('click', () => {
             if (!currentWork) return;
             const link = getWorkLink(currentWork);
@@ -297,7 +295,7 @@
             return work.slug ? `${baseUrl}?slug=${work.slug}` : `${baseUrl}?id=${work.id}`;
         }
 
-        // --- 7. ВСПОМОГАТЕЛЬНЫЕ ---
+        // Вспомогательные функции
         function checkUrlParams() {
             const urlParams = new URLSearchParams(window.location.search);
             const slug = urlParams.get('slug');
@@ -320,28 +318,26 @@
             return str.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
         }
 
-        // --- 8. ЗАПУСК ---
+        // Запуск
         document.addEventListener('DOMContentLoaded', async () => {
             const isSiteOk = await checkMaintenance();
             if (isSiteOk) loadData();
             
-            // Слушатели фильтров
-            document.querySelectorAll('[data-lang]').forEach(btn => {
+            // Обработчик фильтров по типу
+            document.querySelectorAll('[data-type]').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    document.querySelectorAll('[data-lang]').forEach(b => b.classList.remove('active-filter'));
+                    document.querySelectorAll('[data-type]').forEach(b => b.classList.remove('active-filter'));
                     btn.classList.add('active-filter');
-                    activeLang = btn.getAttribute('data-lang');
+                    activeType = btn.getAttribute('data-type');
                     applyFilters();
                 });
             });
 
-            // Слушатель поиска
             document.getElementById('searchInput').addEventListener('input', (e) => {
                 searchTerm = e.target.value.toLowerCase();
                 applyFilters();
             });
 
-            // Слушатели модалки
             document.getElementById('modalClose').addEventListener('click', closeModal);
             document.getElementById('modal').addEventListener('click', (e) => {
                 if (e.target === document.getElementById('modal')) closeModal();
